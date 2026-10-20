@@ -505,3 +505,9 @@ msgstr "Twitter &amp; Open Graph: impostazioni avanzate"
 
 #~ msgid "Home page title"
 #~ msgstr "Titolo home page"
+
+msgid "Canonical URL"
+msgstr "URL canonico"
+
+msgid "Absolute URL. Leave empty to use the page URL. Avoid combining with \"Hide from search engines\"."
+msgstr "URL assoluto. Lasciare vuoto per usare l’URL della pagina. Evitare di combinare con « Nascondi dai motori di ricerca »."

@@ -6,7 +6,7 @@ Plugin Name: WPU SEO
 Plugin URI: https://github.com/WordPressUtilities/wpuseo
 Update URI: https://github.com/WordPressUtilities/wpuseo
 Description: Enhance SEO : Clean title, Nice metas, GDPR friendly Analytics.
-Version: 2.32.0
+Version: 2.33.0
 Author: Darklg
 Author URI: https://darklg.me/
 Text Domain: wpuseo
@@ -21,7 +21,7 @@ Contributors: @boiteaweb, @CecileBr
 
 class WPUSEO {
     public $basetoolbox;
-    public $plugin_version = '2.32.0';
+    public $plugin_version = '2.33.0';
     private $active_wp_title = true;
     private $active_metas = true;
     private $fake_txt_files = array('ads', 'robots');
@@ -189,6 +189,14 @@ class WPUSEO {
         add_filter('pll_post_metas_to_export', array(&$this,
             'pll_post_metas_to_export'
         ));
+        // Polylang : canonical is language-specific
+        add_filter('pll_copy_post_metas', array(&$this,
+            'pll_copy_post_metas'
+        ));
+        // Canonical
+        add_filter('get_canonical_url', array(&$this,
+            'get_canonical_url'
+        ), 10, 2);
         // Taxo fields
         add_filter('wputaxometas_fields', array(&$this,
             'taxo_fields'
@@ -311,6 +319,12 @@ class WPUSEO {
                 'checkbox_label' => $this->__('Hide from search engines'),
                 'type' => 'checkbox'
             );
+            $fields['wpuseo_post_canonical'] = array(
+                'box' => 'wpuseo_box',
+                'name' => $this->__('Canonical URL'),
+                'type' => 'url',
+                'help' => esc_html($this->__('Absolute URL. Leave empty to use the page URL. Avoid combining with "Hide from search engines".'))
+            );
         }
         /* Twitter */
         $fields['wpuseo_post_image_twitter'] = array(
@@ -372,6 +386,21 @@ class WPUSEO {
             }
         }
         return $metas;
+    }
+
+    public function pll_copy_post_metas($metas) {
+        return array_diff($metas, array('wpuseo_post_canonical'));
+    }
+
+    /* Canonical
+     -------------------------- */
+
+    public function get_canonical_url($canonical_url, $post) {
+        if (!$this->active_metas) {
+            return $canonical_url;
+        }
+        $custom_canonical = get_post_meta($post->ID, 'wpuseo_post_canonical', 1);
+        return $custom_canonical ? esc_url_raw($custom_canonical) : $canonical_url;
     }
 
     /* Taxo fields

@@ -337,4 +337,13 @@ class test_WPUSEO extends WP_UnitTestCase {
         $this->assertEquals($metas['metas']['twitter_description']['content'], 'twdesc');
 
     }
+
+    function test_canonical() {
+        $post_id = $this->factory->post->create();
+        $default = wp_get_canonical_url($post_id);
+        $this->assertEquals($default, get_permalink($post_id));
+        update_post_meta($post_id, 'wpuseo_post_canonical', 'https://example.com/canonical/');
+        $this->assertEquals(wp_get_canonical_url($post_id), 'https://example.com/canonical/');
+        $this->assertNotContains('wpuseo_post_canonical', $this->demo_plugin->pll_copy_post_metas(array('wpuseo_post_canonical', 'foo')));
+    }
 }
