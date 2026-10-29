@@ -519,6 +519,9 @@ msgstr "Twitter &amp; Open Graph : réglages avancés"
 #~ msgid "Prefix home title"
 #~ msgstr "Prefixer le titre de la page d'accueil"
 
+msgid "Schema.org type"
+msgstr "Type Schema.org"
+
 msgid "Canonical URL"
 msgstr "URL canonique"
 

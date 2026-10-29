@@ -6,7 +6,7 @@ Plugin Name: WPU SEO
 Plugin URI: https://github.com/WordPressUtilities/wpuseo
 Update URI: https://github.com/WordPressUtilities/wpuseo
 Description: Enhance SEO : Clean title, Nice metas, GDPR friendly Analytics.
-Version: 2.33.0
+Version: 2.34.0
 Author: Darklg
 Author URI: https://darklg.me/
 Text Domain: wpuseo
@@ -21,7 +21,7 @@ Contributors: @boiteaweb, @CecileBr
 
 class WPUSEO {
     public $basetoolbox;
-    public $plugin_version = '2.33.0';
+    public $plugin_version = '2.34.0';
     private $active_wp_title = true;
     private $active_metas = true;
     private $fake_txt_files = array('ads', 'robots');
@@ -325,6 +325,14 @@ class WPUSEO {
                 'type' => 'url',
                 'help' => esc_html($this->__('Absolute URL. Leave empty to use the page URL. Avoid combining with "Hide from search engines".'))
             );
+            $schema_pt = $this->get_admin_post_type();
+            if ($schema_pt != 'product') {
+                $fields['wpuseo_schema_type'] = array(
+                    'box' => 'wpuseo_box',
+                    'name' => $this->__('Schema.org type'),
+                    'placeholder' => $this->get_default_schema_type($schema_pt)
+                );
+            }
         }
         /* Twitter */
         $fields['wpuseo_post_image_twitter'] = array(
@@ -376,6 +384,21 @@ class WPUSEO {
         return $fields;
     }
 
+    /* Fields are loaded before the edit screen is known, so guess the post type from the request */
+    public function get_admin_post_type() {
+        if (isset($_GET['post'])) {
+            return get_post_type(absint($_GET['post'])) ?: 'post';
+        }
+        if (isset($_GET['post_type'])) {
+            return sanitize_key($_GET['post_type']);
+        }
+        return 'post';
+    }
+
+    public function get_default_schema_type($post_type) {
+        return apply_filters('wpuseo_metasldjson_single_type', $post_type == 'page' ? 'WebPage' : 'NewsArticle', $post_type);
+    }
+
     /* Polylang Pro : text metas sent to machine translation
      -------------------------- */
 
@@ -385,6 +408,7 @@ class WPUSEO {
                 $metas[$key] = 1;
             }
         }
+        unset($metas['wpuseo_schema_type']);
         return $metas;
     }
 
@@ -1939,8 +1963,9 @@ class WPUSEO {
         // Metas JSON : Single
         if ((is_single() || is_singular()) && !is_singular('product') && !is_front_page() && !is_home()) {
             $queried_object = get_queried_object();
+            $schema_type = preg_replace('/[^A-Za-z0-9]/', '', (string) get_post_meta($queried_object->ID, 'wpuseo_schema_type', true));
             $metas_json = array(
-                "@type" => apply_filters('wpuseo_metasldjson_single_type', 'NewsArticle', $queried_object->post_type),
+                "@type" => $schema_type ?: $this->get_default_schema_type($queried_object->post_type),
                 "author" => get_the_author_meta('display_name', $queried_object->post_author),
                 "datePublished" => get_the_time('Y-m-d', $queried_object->ID),
                 "dateModified" => get_the_modified_time('Y-m-d', $queried_object->ID),
