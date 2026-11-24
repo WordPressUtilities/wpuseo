@@ -346,4 +346,16 @@ class test_WPUSEO extends WP_UnitTestCase {
         $this->assertEquals(wp_get_canonical_url($post_id), 'https://example.com/canonical/');
         $this->assertNotContains('wpuseo_post_canonical', $this->demo_plugin->pll_copy_post_metas(array('wpuseo_post_canonical', 'foo')));
     }
+
+    function test_ai_content() {
+        $post_id = $this->factory->post->create(array(
+            'post_title' => 'My title',
+            'post_content' => '<!-- wp:paragraph --><p>Hello   <b>world</b></p><!-- /wp:paragraph -->'
+        ));
+        $this->assertEquals("Title: My title\n\nContent: Hello world", $this->demo_plugin->get_ai_content($post_id));
+        $long_id = $this->factory->post->create(array('post_content' => str_repeat('é', 12000)));
+        $this->assertEquals(10000, mb_substr_count($this->demo_plugin->get_ai_content($long_id), 'é'));
+        $empty_id = $this->factory->post->create(array('post_content' => '<!-- wp:spacer /-->'));
+        $this->assertSame('', $this->demo_plugin->get_ai_content($empty_id));
+    }
 }

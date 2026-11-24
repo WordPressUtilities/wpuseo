@@ -527,3 +527,12 @@ msgstr "URL canonique"
 
 msgid "Absolute URL. Leave empty to use the page URL. Avoid combining with \"Hide from search engines\"."
 msgstr "URL absolue. Laisser vide pour utiliser l’URL de la page. Éviter de combiner avec « Masquer des moteurs de recherche »."
+
+msgid "Generate with AI"
+msgstr "Générer avec l’IA"
+
+msgid "Generating..."
+msgstr "Génération en cours..."
+
+msgid "The generation failed. Please try again."
+msgstr "La génération a échoué. Veuillez réessayer."
