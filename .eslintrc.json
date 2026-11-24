@@ -11,6 +11,7 @@
         "no-prototype-builtins": 0
     },
     "globals": {
+        "wpuseo_ai": true,
         "wpuseo_options": true,
         "wp": true,
         "jQuery": true,
