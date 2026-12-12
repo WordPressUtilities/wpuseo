@@ -536,3 +536,21 @@ msgstr "Génération en cours..."
 
 msgid "The generation failed. Please try again."
 msgstr "La génération a échoué. Veuillez réessayer."
+
+msgid "A physical %s file exists and will be served instead."
+msgstr "Un fichier %s physique existe et sera servi à la place."
+
+msgid "Currently hidden: search engines are discouraged from indexing this site (Settings > Reading)."
+msgstr "Masqué actuellement : les moteurs de recherche sont découragés d’indexer ce site (Réglages > Lecture)."
+
+msgid "Generate llms.txt"
+msgstr "Générer le llms.txt"
+
+msgid "Automatically generate the llms.txt file if its content is empty."
+msgstr "Générer automatiquement le fichier llms.txt si son contenu est vide."
+
+msgid "Important content"
+msgstr "Contenu important"
+
+msgid "Highlighted (llms.txt)"
+msgstr "Mis en avant (llms.txt)"

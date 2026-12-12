@@ -6,7 +6,7 @@ Plugin Name: WPU SEO
 Plugin URI: https://github.com/WordPressUtilities/wpuseo
 Update URI: https://github.com/WordPressUtilities/wpuseo
 Description: Enhance SEO : Clean title, Nice metas, GDPR friendly Analytics.
-Version: 2.35.1
+Version: 2.36.0
 Author: Darklg
 Author URI: https://darklg.me/
 Text Domain: wpuseo
@@ -21,10 +21,13 @@ Contributors: @boiteaweb, @CecileBr
 
 class WPUSEO {
     public $basetoolbox;
-    public $plugin_version = '2.35.1';
+    public $plugin_version = '2.36.0';
     private $active_wp_title = true;
     private $active_metas = true;
-    private $fake_txt_files = array('ads', 'robots');
+    private $fake_txt_files = array('ads', 'robots', 'llms');
+    private $migrations = array(
+        '2.36.0' => 'migration__remove_fake_files_rewrite_rules'
+    );
     private $plugin_description;
     private $thumbnail_size;
     public $enable_twitter_metas;
@@ -50,22 +53,15 @@ class WPUSEO {
         $this->active_metas = !apply_filters('wpuseo__disable__metas', false);
         $this->cookie_notice_tracking_feature_flag = apply_filters('wpuseo__cookie_notice_tracking_feature_flag', true);
 
-        // Ads
-        add_action('wpuoptions__post_update', array(&$this,
-            'wpuoptions__post_update__update_fake_files'
-        ));
-        add_action('init', array(&$this,
-            'add_rewrite_rule__fake_files'
-        ));
-        add_filter('redirect_canonical', array(&$this,
-            'redirect_canonical_callback'
-        ), 100, 2);
-        add_action('query_vars', array(&$this,
-            'query_vars__fakefiles'
-        ));
-        add_action('wp', array(&$this,
+        $this->run_migrations();
+
+        // Fake files
+        add_action('parse_request', array(&$this,
             'display_fake_file_content'
         ));
+        add_filter('robots_txt', array(&$this,
+            'robots_txt'
+        ), 99, 2);
 
         // Filter
         if ($this->active_wp_title) {
@@ -326,6 +322,12 @@ class WPUSEO {
                 'checkbox_label' => $this->__('Hide from search engines'),
                 'type' => 'checkbox'
             );
+            $fields['wpuseo_important_content'] = array(
+                'box' => 'wpuseo_box',
+                'name' => $this->__('Important content'),
+                'checkbox_label' => $this->__('Highlighted (llms.txt)'),
+                'type' => 'checkbox'
+            );
             $fields['wpuseo_post_canonical'] = array(
                 'box' => 'wpuseo_box',
                 'name' => $this->__('Canonical URL'),
@@ -568,6 +570,12 @@ class WPUSEO {
             'long_label' => $this->__('Hide from search engines'),
             'type' => 'checkbox'
         );
+        $fields['wpuseo_important_content'] = array(
+            'taxonomies' => $taxonomies,
+            'label' => $this->__('Important content'),
+            'long_label' => $this->__('Highlighted (llms.txt)'),
+            'type' => 'checkbox'
+        );
         if ($this->enable_twitter_metas) {
             $fields['wpuseo_title_twitter'] = array(
                 'label' => $this->__('SEO Details - Twitter'),
@@ -760,15 +768,31 @@ class WPUSEO {
         }
 
         // Fake files
+        $home_path = function_exists('get_home_path') ? get_home_path() : ABSPATH;
         foreach ($this->fake_txt_files as $fake_file) {
+            $help = sprintf($this->__('Content of the %s file'), $fake_file . '.txt');
+            if ($fake_file != 'ads' && !get_option('blog_public')) {
+                $help .= '<br /><strong>' . esc_html($this->__('Currently hidden: search engines are discouraged from indexing this site (Settings > Reading).')) . '</strong>';
+            }
+            /* An empty physical file is ignored : some hosts require it */
+            $physical_file = $home_path . $fake_file . '.txt';
+            if (file_exists($physical_file) && filesize($physical_file) > 0) {
+                $help .= '<br /><strong>' . esc_html(sprintf($this->__('A physical %s file exists and will be served instead.'), $fake_file . '.txt')) . '</strong>';
+            }
             $options['wpu_seo_' . $fake_file . '_txt_content'] = array(
                 'label' => sprintf($this->__('%s content'), ucfirst($fake_file) . '.txt'),
                 'box' => 'wpu_seo_fake_files',
                 'type' => 'textarea',
                 'autoload' => false,
-                'help' => sprintf($this->__('Content of the %s file'), $fake_file . '.txt')
+                'help' => $help
             );
         }
+        $options['wpu_seo_llms_txt_auto'] = array(
+            'label' => $this->__('Generate llms.txt'),
+            'box' => 'wpu_seo_fake_files',
+            'type' => 'select',
+            'help' => $this->__('Automatically generate the llms.txt file if its content is empty.')
+        );
 
         // Google
         $options['wpu_google_site_verification'] = array(
@@ -1272,10 +1296,8 @@ class WPUSEO {
       Sitemap
     ---------------------------------------------------------- */
 
-    public function wp_sitemaps_posts_query_args($args, $post_type) {
-        /* Remove hidden posts from sitemap */
-        $args['meta_query'] = isset($args['meta_query']) ? $args['meta_query'] : array();
-        $args['meta_query'][] = array(
+    public function get_not_hidden_meta_query() {
+        return array(
             'relation' => 'OR',
             array(
                 'key' => 'wpuseo_hide_search',
@@ -1287,23 +1309,18 @@ class WPUSEO {
                 'compare' => '='
             )
         );
+    }
+
+    public function wp_sitemaps_posts_query_args($args, $post_type) {
+        /* Remove hidden posts from sitemap */
+        $args['meta_query'] = isset($args['meta_query']) ? $args['meta_query'] : array();
+        $args['meta_query'][] = $this->get_not_hidden_meta_query();
         return $args;
     }
 
     public function wp_sitemaps_taxonomies_query_args($args, $taxonomy) {
         $args['meta_query'] = isset($args['meta_query']) ? $args['meta_query'] : array();
-        $args['meta_query'][] = array(
-            'relation' => 'OR',
-            array(
-                'key' => 'wpuseo_hide_search',
-                'compare' => 'NOT EXISTS'
-            ),
-            array(
-                'key' => 'wpuseo_hide_search',
-                'value' => '0',
-                'compare' => '='
-            )
-        );
+        $args['meta_query'][] = $this->get_not_hidden_meta_query();
         return $args;
     }
 
@@ -2820,69 +2837,220 @@ document,\'script\',\'https://connect.facebook.net/en_US/fbevents.js\');';
     }
 
     /* ----------------------------------------------------------
-      Ads
+      Migrations
     ---------------------------------------------------------- */
 
-    public function wpuoptions__post_update__update_fake_files() {
-        $need_rewrite = false;
-        foreach ($this->fake_txt_files as $fake_file) {
-            $opt_val = trim(get_option('wpu_seo_' . $fake_file . '_txt_content'));
-            $option_id = 'wpu_seo_' . $fake_file . '_txt_content_has_val';
-
-            $new_value = $opt_val ? '1' : '0';
-            $old_value = get_option($option_id);
-            update_option($option_id, $new_value, true);
-            if ($opt_val || $old_value != $new_value) {
-                $need_rewrite = true;
-            }
-        }
-
-        if ($need_rewrite) {
-            $this->add_rewrite_rule__fake_files();
-        }
-    }
-
-    public function add_rewrite_rule__fake_files() {
-        foreach ($this->fake_txt_files as $fake_file) {
-            $opt_val = get_option('wpu_seo_' . $fake_file . '_txt_content_has_val');
-            if ($opt_val == '1') {
-                add_rewrite_rule('^' . $fake_file . '\.txt$', 'index.php?wpuseovirtualfile=' . $fake_file, 'top');
-            }
-        }
-        flush_rewrite_rules();
-    }
-
-    public function redirect_canonical_callback($redirect_url, $requested_url) {
-        foreach ($this->fake_txt_files as $fake_file) {
-            $opt_val = get_option('wpu_seo_' . $fake_file . '_txt_content_has_val');
-            if ($opt_val && str_replace(site_url(), '', $requested_url) == '/' . $fake_file . '.txt') {
-                return $requested_url;
-            }
-        }
-        return $redirect_url;
-    }
-
-    public function query_vars__fakefiles($query_vars) {
-        $query_vars[] = 'wpuseovirtualfile';
-        return $query_vars;
-    }
-
-    public function display_fake_file_content() {
-        global $wp_query;
-        if (!is_object($wp_query) || !isset($wp_query->query_vars, $wp_query->query_vars['wpuseovirtualfile'])) {
+    /* Migrations must be idempotent : they all run when no version is stored */
+    public function run_migrations() {
+        $db_version = get_option('wpuseo_db_version', '0');
+        if (version_compare($db_version, $this->plugin_version, '>=')) {
             return;
         }
-        $type = $wp_query->query_vars['wpuseovirtualfile'];
-        $opt_val = get_option('wpu_seo_' . $type . '_txt_content_has_val');
-        if ($opt_val != '1') {
+        foreach ($this->migrations as $version => $callback) {
+            if (version_compare($db_version, $version, '<')) {
+                $this->$callback();
+            }
+        }
+        update_option('wpuseo_db_version', $this->plugin_version, true);
+    }
+
+    public function migration__remove_fake_files_rewrite_rules() {
+        foreach ($this->fake_txt_files as $fake_file) {
+            delete_option('wpu_seo_' . $fake_file . '_txt_content_has_val');
+        }
+        flush_rewrite_rules(false);
+    }
+
+    /* ----------------------------------------------------------
+      Fake files
+    ---------------------------------------------------------- */
+
+    public function get_fake_file_content($fake_file) {
+        if (!in_array($fake_file, $this->fake_txt_files, true)) {
+            return '';
+        }
+        if ($fake_file == 'llms' && !get_option('blog_public')) {
+            return '';
+        }
+        $content = (string) get_option('wpu_seo_' . $fake_file . '_txt_content');
+        if ($fake_file == 'llms' && !trim($content) && get_option('wpu_seo_llms_txt_auto') == '1') {
+            $content = $this->get_llms_txt_auto_content();
+        }
+        $content = trim(str_replace("\r\n", "\n", $content));
+        return $content ? $content . "\n" : '';
+    }
+
+    /* llms.txt : see https://llmstxt.org/ */
+    public function get_llms_txt_auto_content() {
+        /* Multilingual sites : content in the default language */
+        $lang_args = array();
+        if (function_exists('pll_default_language')) {
+            $lang_args['lang'] = pll_default_language();
+        }
+        do_action('wpml_switch_language', apply_filters('wpml_default_language', null));
+
+        $description = $this->get_option_custom('wpu_home_meta_description');
+        if (!$description) {
+            $description = get_bloginfo('description');
+        }
+        $content = '# ' . $this->llms_txt_clean(get_bloginfo('name')) . "\n";
+        if ($description) {
+            $content .= "\n> " . $this->llms_txt_clean($description) . "\n";
+        }
+
+        foreach ($this->boxes_pt as $post_type) {
+            $post_type_object = get_post_type_object($post_type);
+            if (!$post_type_object || !$post_type_object->public) {
+                continue;
+            }
+            $lines = array();
+            if (in_array($post_type, $this->boxes_pt_with_archive) && $post_type_object->has_archive) {
+                $lines[] = $this->llms_txt_link($post_type_object->labels->name, get_post_type_archive_link($post_type), $this->get_option_custom('wpu_seo_pt__' . $post_type . '__meta_description'));
+            }
+            foreach ($this->get_llms_txt_posts($post_type, $lang_args) as $post) {
+                $description = $this->get_post_meta_custom($post->ID, 'wpuseo_post_description');
+                $lines[] = $this->llms_txt_link(get_the_title($post), get_permalink($post), $description ? $description : get_the_excerpt($post));
+            }
+            $content .= $this->llms_txt_section($post_type_object->labels->name, $lines);
+        }
+
+        $taxonomies = apply_filters('wpuseo_taxo_list', array(
+            'category',
+            'post_tag'
+        ));
+        foreach ($taxonomies as $taxonomy) {
+            $taxonomy_object = get_taxonomy($taxonomy);
+            if (!$taxonomy_object || !$taxonomy_object->public) {
+                continue;
+            }
+            $lines = array();
+            foreach ($this->get_llms_txt_terms($taxonomy, $lang_args) as $term) {
+                $description = get_term_meta($term->term_id, 'wpuseo_taxo_description', true);
+                $lines[] = $this->llms_txt_link($term->name, get_term_link($term), $description ? $description : $term->description);
+            }
+            $content .= $this->llms_txt_section($taxonomy_object->labels->name, $lines);
+        }
+
+        $lines = array();
+        $languages = $this->get_llms_txt_languages();
+        if (count($languages) > 1) {
+            foreach ($languages as $name => $url) {
+                $lines[] = $this->llms_txt_link($name, $url);
+            }
+        }
+        $content .= $this->llms_txt_section('Languages', $lines);
+
+        return $content;
+    }
+
+    /* Important posts first, then the latest ones */
+    private function get_llms_txt_posts($post_type, $lang_args) {
+        $limit = 10;
+        $args = array(
+            'post_type' => $post_type,
+            'posts_per_page' => $limit,
+            'has_password' => false,
+            'suppress_filters' => false,
+            /* The home page is already described in the header */
+            'post__not_in' => array_filter($this->get_home_page_ids()),
+            'meta_query' => array($this->get_not_hidden_meta_query())
+        ) + $lang_args;
+        $important_args = $args;
+        $important_args['meta_query'][] = array(
+            'key' => 'wpuseo_important_content',
+            'value' => '1'
+        );
+        $posts = get_posts($important_args);
+        if (count($posts) < $limit) {
+            $args['posts_per_page'] = $limit - count($posts);
+            $args['post__not_in'] = array_merge($args['post__not_in'], wp_list_pluck($posts, 'ID'));
+            $posts = array_merge($posts, get_posts($args));
+        }
+        return $posts;
+    }
+
+    /* Important terms first, then the most used ones */
+    private function get_llms_txt_terms($taxonomy, $lang_args) {
+        $limit = 10;
+        $args = array(
+            'taxonomy' => $taxonomy,
+            'number' => $limit,
+            'hide_empty' => true,
+            'orderby' => 'count',
+            'order' => 'DESC',
+            'meta_query' => array($this->get_not_hidden_meta_query())
+        ) + $lang_args;
+        $important_args = $args;
+        $important_args['meta_query'][] = array(
+            'key' => 'wpuseo_important_content',
+            'value' => '1'
+        );
+        $terms = get_terms($important_args);
+        $terms = is_array($terms) ? $terms : array();
+        if (count($terms) < $limit) {
+            $args['number'] = $limit - count($terms);
+            $args['exclude'] = wp_list_pluck($terms, 'term_id');
+            $other_terms = get_terms($args);
+            $terms = array_merge($terms, is_array($other_terms) ? $other_terms : array());
+        }
+        return $terms;
+    }
+
+    private function get_llms_txt_languages() {
+        $languages = array();
+        if (function_exists('pll_languages_list')) {
+            foreach (pll_languages_list(array('fields' => '')) as $language) {
+                $languages[$language->name] = pll_home_url($language->slug);
+            }
+        }
+        if (function_exists('icl_get_languages')) {
+            foreach (icl_get_languages('skip_missing=0') as $language) {
+                $languages[$language['native_name']] = apply_filters('wpml_permalink', home_url('/'), $language['code']);
+            }
+        }
+        return $languages;
+    }
+
+    private function llms_txt_section($title, $lines) {
+        if (empty($lines)) {
+            return '';
+        }
+        return "\n## " . $this->llms_txt_clean($title) . "\n\n" . implode("\n", $lines) . "\n";
+    }
+
+    private function llms_txt_link($title, $url, $description = '') {
+        $line = '- [' . $this->llms_txt_clean($title) . '](' . esc_url_raw($url) . ')';
+        $description = wp_trim_words($this->llms_txt_clean($description), 30, '…');
+        return $description ? $line . ': ' . $description : $line;
+    }
+
+    private function llms_txt_clean($text) {
+        $text = html_entity_decode(wp_strip_all_tags((string) $text), ENT_QUOTES, 'UTF-8');
+        return trim(preg_replace('/\s+/', ' ', $text));
+    }
+
+    /* Keep the native output on non public sites : a copied production robots.txt must not open a staging site */
+    public function robots_txt($output, $public) {
+        if (!$public) {
+            return $output;
+        }
+        $content = $this->get_fake_file_content('robots');
+        return $content ? $content : $output;
+    }
+
+    public function display_fake_file_content($wp) {
+        /* robots.txt is served by WordPress core, see robots_txt() */
+        if (!preg_match('/^([a-z]+)\.txt$/', $wp->request, $matches) || $matches[1] == 'robots') {
             return;
         }
-        $opt_val = get_option('wpu_seo_' . $type . '_txt_content');
-        if ($opt_val) {
-            header('Content-Type: text/plain; charset=utf-8');
-            echo $opt_val;
-            die;
+        $content = $this->get_fake_file_content($matches[1]);
+        if (!$content) {
+            return;
         }
+        status_header(200);
+        header('Content-Type: text/plain; charset=utf-8');
+        echo $content;
+        exit;
     }
 
     /* ----------------------------------------------------------

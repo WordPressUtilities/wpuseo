@@ -1,5 +1,4 @@
 <?php
-defined('ABSPATH') || die;
 /**
  * PHPUnit bootstrap file.
  *

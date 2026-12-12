@@ -339,7 +339,7 @@ class test_WPUSEO extends WP_UnitTestCase {
     }
 
     function test_canonical() {
-        $post_id = $this->factory->post->create();
+        $post_id = self::factory()->post->create();
         $default = wp_get_canonical_url($post_id);
         $this->assertEquals($default, get_permalink($post_id));
         update_post_meta($post_id, 'wpuseo_post_canonical', 'https://example.com/canonical/');
@@ -348,14 +348,35 @@ class test_WPUSEO extends WP_UnitTestCase {
     }
 
     function test_ai_content() {
-        $post_id = $this->factory->post->create(array(
+        $post_id = self::factory()->post->create(array(
             'post_title' => 'My title',
             'post_content' => '<!-- wp:paragraph --><p>Hello   <b>world</b></p><!-- /wp:paragraph -->'
         ));
         $this->assertEquals("Title: My title\n\nContent: Hello world", $this->demo_plugin->get_ai_content($post_id));
-        $long_id = $this->factory->post->create(array('post_content' => str_repeat('é', 12000)));
+        $long_id = self::factory()->post->create(array('post_content' => str_repeat('é', 12000)));
         $this->assertEquals(10000, mb_substr_count($this->demo_plugin->get_ai_content($long_id), 'é'));
-        $empty_id = $this->factory->post->create(array('post_content' => '<!-- wp:spacer /-->'));
+        $empty_id = self::factory()->post->create(array('post_content' => '<!-- wp:spacer /-->'));
         $this->assertSame('', $this->demo_plugin->get_ai_content($empty_id));
+    }
+
+    function test_fake_files() {
+        update_option('wpu_seo_robots_txt_content', "User-agent: *\r\nDisallow: /custom/  ");
+        $this->assertEquals('native', $this->demo_plugin->robots_txt('native', '0'));
+        $this->assertEquals("User-agent: *\nDisallow: /custom/\n", $this->demo_plugin->robots_txt('native', '1'));
+        $this->assertSame('', $this->demo_plugin->get_fake_file_content('foo'));
+    }
+
+    function test_llms_txt_auto() {
+        update_option('blog_public', '1');
+        update_option('wpu_seo_llms_txt_auto', '1');
+        $old_id = self::factory()->post->create(array('post_title' => 'Old important post', 'post_date' => '2000-01-01 00:00:00'));
+        update_post_meta($old_id, 'wpuseo_important_content', '1');
+        self::factory()->post->create(array('post_title' => 'Recent post'));
+        $hidden_id = self::factory()->post->create(array('post_title' => 'Hidden post'));
+        update_post_meta($hidden_id, 'wpuseo_hide_search', '1');
+
+        $content = $this->demo_plugin->get_fake_file_content('llms');
+        $this->assertLessThan(strpos($content, 'Recent post'), strpos($content, 'Old important post'));
+        $this->assertStringNotContainsString('Hidden post', $content);
     }
 }
