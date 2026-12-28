@@ -524,6 +524,36 @@ msgstr "Generazione in corso..."
 msgid "The generation failed. Please try again."
 msgstr "La generazione non è riuscita. Riprova."
 
+msgid "Suggest links (AI)"
+msgstr "Suggerisci link (IA)"
+
+msgid "Link suggestions (AI)"
+msgstr "Suggerimenti di link (IA)"
+
+msgid "Looking for links..."
+msgstr "Ricerca di link in corso..."
+
+msgid "The analysis failed."
+msgstr "L’analisi non è riuscita."
+
+msgid "Try again"
+msgstr "Riprova"
+
+msgid "This text is too long: please select a part of it."
+msgstr "Questo testo è troppo lungo: selezionane una parte."
+
+msgid "No suggestion for this text."
+msgstr "Nessun suggerimento per questo testo."
+
+msgid "Do not link"
+msgstr "Non collegare"
+
+msgid "Insert the selected links"
+msgstr "Inserisci i link scelti"
+
+msgid "Cancel"
+msgstr "Annulla"
+
 msgid "A physical %s file exists and will be served instead."
 msgstr "Esiste un file %s fisico che verrà servito al suo posto."
 
