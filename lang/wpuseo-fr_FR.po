@@ -584,3 +584,6 @@ msgstr "Contenu important"
 
 msgid "Highlighted (llms.txt)"
 msgstr "Mis en avant (llms.txt)"
+
+msgid "Pillar page (llms.txt, link suggestions)"
+msgstr "Page pilier (llms.txt, suggestions de liens)"
