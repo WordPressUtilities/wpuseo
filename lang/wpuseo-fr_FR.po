@@ -1,7 +1,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: WPU SEO\n"
-"POT-Creation-Date: 2026-07-18 17:46+0200\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-30 18:11+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: Darklg <darklg.blog@gmail.com>\n"
 "Language-Team: \n"
@@ -12,40 +13,579 @@ msgstr ""
 "X-Generator: Poedit 3.9\n"
 "X-Poedit-SourceCharset: UTF-8\n"
 "X-Poedit-Basepath: .\n"
-"X-Poedit-KeywordsList: __;_e;_x:1,2c;_n:1,2;esc_attr__;esc_html__;esc_attr_e;esc_html_e\n"
+"X-Poedit-KeywordsList: "
+"__;_e;_x:1,2c;_n:1,2;esc_attr__;esc_html__;esc_attr_e;esc_html_e\n"
 "X-Poedit-SearchPath-0: ../.\n"
 
-#: .././inc/WPUBaseToolbox/WPUBaseToolbox.php:178
-msgid "Submit"
-msgstr "Envoyer"
+#: wpuseo.php:279
+msgid "Enhance SEO : Clean title, Nice metas, GDPR friendly Analytics."
+msgstr ""
+"Amélioration du référencement : Title propre, Belles métas, Analytics RGPD-"
+"friendly."
 
-#: .././inc/WPUBaseToolbox/WPUBaseToolbox.php:204
-msgid "Previous"
-msgstr "Précédent"
+#: wpuseo.php:299 wpuseo.php:796
+msgid "SEO Details"
+msgstr "Détails SEO"
 
-#: .././inc/WPUBaseToolbox/WPUBaseToolbox.php:205
-msgid "Next"
-msgstr "Suivant"
+#: wpuseo.php:304 wpuseo.php:825
+msgid "SEO Details - Twitter"
+msgstr "Détails SEO - Twitter"
 
-#: .././inc/WPUBaseToolbox/WPUBaseToolbox.php:253
+#: wpuseo.php:310 wpuseo.php:849
+msgid "SEO Details - Open Graph"
+msgstr "Détails SEO - Open Graph"
+
+#: wpuseo.php:324 wpuseo.php:371 wpuseo.php:389 wpuseo.php:801 wpuseo.php:1261
+#: wpuseo.php:1398 wpuseo.php:1422 wpuseo.php:1442 wpuseo.php:1511
+msgid "Page title"
+msgstr "Titre de la page"
+
+#: wpuseo.php:331 wpuseo.php:376 wpuseo.php:394 wpuseo.php:806 wpuseo.php:1427
+#: wpuseo.php:1447
+msgid "Page description"
+msgstr "Description de la page"
+
+#: wpuseo.php:337 wpuseo.php:813
+msgid "Hide"
+msgstr "Masquer"
+
+#: wpuseo.php:338 wpuseo.php:814
+msgid "Hide from search engines"
+msgstr "Masquer des moteurs de recherche"
+
+#: wpuseo.php:343 wpuseo.php:819
+msgid "Important content"
+msgstr "Contenu important"
+
+#: wpuseo.php:344
+msgid "Pillar page (llms.txt, link suggestions)"
+msgstr "Page pilier (llms.txt, suggestions de liens)"
+
+#: wpuseo.php:349
+msgid "Canonical URL"
+msgstr "URL canonique"
+
+#: wpuseo.php:351
+msgid ""
+"Absolute URL. Leave empty to use the page URL. Avoid combining with \"Hide "
+"from search engines\"."
+msgstr ""
+"URL absolue. Laisser vide pour utiliser l’URL de la page. Éviter de combiner "
+"avec « Masquer des moteurs de recherche »."
+
+#: wpuseo.php:357
+msgid "Schema.org type"
+msgstr "Type Schema.org"
+
+#: wpuseo.php:365 wpuseo.php:383 wpuseo.php:1416 wpuseo.php:1436
+msgid "Image"
+msgstr "Image"
+
+#: wpuseo.php:526
+msgid "Generate with AI"
+msgstr "Générer avec l’IA"
+
+#: wpuseo.php:539
+msgid "Generating..."
+msgstr "Génération en cours..."
+
+#: wpuseo.php:540
+msgid "The generation failed. Please try again."
+msgstr "La génération a échoué. Veuillez réessayer."
+
+#: wpuseo.php:702
+msgid "Suggest links (AI)"
+msgstr "Suggérer des liens (IA)"
+
+#: wpuseo.php:703
+msgid "Link suggestions (AI)"
+msgstr "Suggestions de liens (IA)"
+
+#: wpuseo.php:704
+msgid "Looking for links..."
+msgstr "Recherche de liens en cours..."
+
+#: wpuseo.php:705
+msgid "The analysis failed."
+msgstr "L’analyse a échoué."
+
+#: wpuseo.php:706
+msgid "Try again"
+msgstr "Réessayer"
+
+#: wpuseo.php:707
+msgid "This text is too long: please select a part of it."
+msgstr "Ce texte est trop long : sélectionnez-en une partie."
+
+#: wpuseo.php:708
+msgid "No suggestion for this text."
+msgstr "Aucune suggestion pour ce texte."
+
+#: wpuseo.php:709
+msgid "Do not link"
+msgstr "Ne pas lier"
+
+#: wpuseo.php:710
+msgid "Insert the selected links"
+msgstr "Insérer les liens choisis"
+
+#: wpuseo.php:711
+msgid "Cancel"
+msgstr "Annuler"
+
+#: wpuseo.php:820
+msgid "Highlighted (llms.txt)"
+msgstr "Mis en avant (llms.txt)"
+
+#: wpuseo.php:830
+msgid "Twitter:title"
+msgstr "Twitter:title"
+
+#: wpuseo.php:835
+msgid "Twitter:description"
+msgstr "Twitter:description"
+
+#: wpuseo.php:841 wpuseo.php:1376
+msgid "Twitter:Image"
+msgstr "Twitter:Image"
+
+#: wpuseo.php:854
+msgid "OG:Title"
+msgstr "OG:Title"
+
+#: wpuseo.php:859
+msgid "OG:Description"
+msgstr "OG:Description"
+
+#: wpuseo.php:865 wpuseo.php:1341
+msgid "OG:Image"
+msgstr "OG:Image"
+
+#: wpuseo.php:899
+msgid "SEO statistics"
+msgstr "Statistiques SEO"
+
+#: wpuseo.php:916 inc/WPUBaseSettings/WPUBaseSettings.php:244
+#: inc/WPUBaseSettings/WPUBaseSettings.php:869
+#: inc/WPUBaseSettings/WPUBaseSettings.php:891
+msgid "Settings"
+msgstr "Réglages"
+
+#: wpuseo.php:937
+msgid "Post type"
+msgstr "Type de contenu"
+
+#: wpuseo.php:937 wpuseo.php:1060
+msgid "Published"
+msgstr "Publiés"
+
+#: wpuseo.php:949
+msgid "Details"
+msgstr "Détails"
+
+#: wpuseo.php:1036
+msgid "Back to the overview"
+msgstr "Retour à la vue d’ensemble"
+
+#: wpuseo.php:1042 inc/WPUBaseSettings/WPUBaseSettings.php:757
+msgid "Language"
+msgstr "Langue"
+
+#: wpuseo.php:1044
+msgid "All languages"
+msgstr "Toutes les langues"
+
+#: wpuseo.php:1048
+msgid "Filter"
+msgstr "Filtrer"
+
+#: wpuseo.php:1061
+msgid "SEO title filled"
+msgstr "Titre SEO renseigné"
+
+#: wpuseo.php:1062
+msgid "SEO description filled"
+msgstr "Description SEO renseignée"
+
+#: wpuseo.php:1063 wpuseo.php:1068
+msgid "Pillar pages"
+msgstr "Pages piliers"
+
+#: wpuseo.php:1066
+msgid "See contents with incomplete SEO"
+msgstr "Voir les contenus au SEO incomplet"
+
+#: wpuseo.php:1070
+msgid "No pillar page has been chosen for this post type."
+msgstr "Aucune page pilier n’a été choisie pour ce type de contenu."
+
+#: wpuseo.php:1076
+msgid "No incoming internal link"
+msgstr "Aucun lien interne entrant"
+
+#: wpuseo.php:1079
+msgid "Find orphan pillar pages"
+msgstr "Trouver les pages piliers orphelines"
+
+#: wpuseo.php:1087
+msgid "Every pillar page has at least one incoming internal link."
+msgstr "Chaque page pilier reçoit au moins un lien interne."
+
+#: wpuseo.php:1088
+#, php-format
+msgid "Orphan pillar pages : %d"
+msgstr "Pages piliers orphelines : %d"
+
+#: wpuseo.php:1089
+msgid "The search failed."
+msgstr "La recherche a échoué."
+
+#: wpuseo.php:1171
+msgid "Incomplete SEO"
+msgstr "SEO incomplet"
+
+#: wpuseo.php:1190
+msgid "Main"
+msgstr "Principal"
+
+#: wpuseo.php:1193
+msgid "Homepage"
+msgstr "Page d'accueil"
+
+#: wpuseo.php:1229
+msgid "Title separator"
+msgstr "Séparateur de titre"
+
+#: wpuseo.php:1231
+msgid "Between site name and site description, or page name and site name"
+msgstr ""
+"Entre le nom du site et la description du site, ou le nom de la page et le "
+"nom du site"
+
+#: wpuseo.php:1234
+msgid "Site name before page title"
+msgstr "Nom du site avant le titre de la page"
+
+#: wpuseo.php:1241
+msgid "Meta keyword min length"
+msgstr "Longueur minimale d’un meta keyword"
+
+#: wpuseo.php:1247
+msgid "Default SEO Thumbnail"
+msgstr "Miniature SEO par défaut"
+
+#: wpuseo.php:1250
+msgid "If not filled, the current theme screenshot will be used"
+msgstr ""
+"S’il n’est pas rempli, la capture d’écran du thème en cours sera utilisée"
+
+#: wpuseo.php:1256
+msgid "Hide title prefix"
+msgstr "Masquer le préfixe du titre"
+
+#: wpuseo.php:1267 wpuseo.php:1406 wpuseo.php:1517
+msgid "Meta description"
+msgstr "Meta description"
+
+#: wpuseo.php:1272
+msgid "Meta keywords"
+msgstr "Meta keywords"
+
+#: wpuseo.php:1281 wpuseo.php:1316 wpuseo.php:1328
+msgid "Site verification ID"
+msgstr "ID de vérification de site"
+
+#: wpuseo.php:1283 wpuseo.php:1318 wpuseo.php:1330
+msgid "Use the content attribute of the validation meta tag"
+msgstr "Utilisez l’attribut contenu de la balise meta de validation"
+
+#: wpuseo.php:1290
+#, php-format
+msgid "Content of the %s file"
+msgstr "Contenu du fichier %s"
+
+#: wpuseo.php:1292
+msgid ""
+"Currently hidden: search engines are discouraged from indexing this site "
+"(Settings > Reading)."
+msgstr ""
+"Masqué actuellement : les moteurs de recherche sont découragés d’indexer ce "
+"site (Réglages > Lecture)."
+
+#: wpuseo.php:1297
+#, php-format
+msgid "A physical %s file exists and will be served instead."
+msgstr "Un fichier %s physique existe et sera servi à la place."
+
+#: wpuseo.php:1300
+#, php-format
+msgid "%s content"
+msgstr "Contenu de %s"
+
+#: wpuseo.php:1308
+msgid "Generate llms.txt"
+msgstr "Générer le llms.txt"
+
+#: wpuseo.php:1311
+msgid "Automatically generate the llms.txt file if its content is empty."
+msgstr "Générer automatiquement le fichier llms.txt si son contenu est vide."
+
+#: wpuseo.php:1323
+msgid "Enable Open Graph metas"
+msgstr "Activer les balises Open Graph"
+
+#: wpuseo.php:1333
+msgid "FB:Admins ID"
+msgstr "FB:Admins ID"
+
+#: wpuseo.php:1337
+msgid "FB:App ID"
+msgstr "FB:App ID"
+
+#: wpuseo.php:1346
+msgid "OG:Title Home"
+msgstr "OG:Title de la page d’accueil"
+
+#: wpuseo.php:1350
+msgid "OG:Description Home"
+msgstr "OG:Description de la page d’accueil"
+
+#: wpuseo.php:1357
+msgid "Enable Twitter metas"
+msgstr "Activer les metas Twitter"
+
+#: wpuseo.php:1362
+msgid "Twitter site @username"
+msgstr "Twitter @username du site"
+
+#: wpuseo.php:1366
+msgid "Twitter ads ID"
+msgstr "Twitter ads ID"
+
+#: wpuseo.php:1370
+msgid "Twitter:Card format"
+msgstr "Twitter:Card format"
+
+#: wpuseo.php:1381
+msgid "Title Home"
+msgstr "Titre Accueil"
+
+#: wpuseo.php:1385
+msgid "Description Home"
+msgstr "Description de la page d’accueil"
+
+#: wpuseo.php:1416 wpuseo.php:1422 wpuseo.php:1427
+msgid "Twitter"
+msgstr "Twitter"
+
+#: wpuseo.php:1436 wpuseo.php:1442 wpuseo.php:1447
+msgid "Open Graph"
+msgstr "Open Graph"
+
+#: wpuseo.php:1581
+msgid "Archive metas have been updated."
+msgstr "Les métadonnées de l'archive ont été mises à jour."
+
+#: wpuseo.php:1598
+msgid "SEO metas for this archive"
+msgstr "Métadonnées SEO de cette archive"
+
+#: wpuseo.php:1624
+msgid "Twitter &amp; Open Graph : advanced settings"
+msgstr "Twitter &amp; Open Graph : réglages avancés"
+
+#: wpuseo.php:1838 wpuseo.php:1884
+msgid "404 Error"
+msgstr "Erreur 404"
+
+#: wpuseo.php:1841
+#, php-format
+msgid "Search results for \"%s\""
+msgstr "Résultats de recherche pour \"%s\""
+
+#: wpuseo.php:1844
+msgid "Archive"
+msgstr "Archive"
+
+#: wpuseo.php:1850
+msgid "Tag:"
+msgstr "Tag :"
+
+#: wpuseo.php:1853
+msgid "Category:"
+msgstr "Catégorie :"
+
+#: wpuseo.php:1862
+msgid "Author:"
+msgstr "Auteur :"
+
+#: wpuseo.php:1865
+msgid "Year:"
+msgstr "Année :"
+
+#: wpuseo.php:1865
+msgid "Y"
+msgstr "Y"
+
+#: wpuseo.php:1868
+msgid "Month:"
+msgstr "Mois :"
+
+#: wpuseo.php:1868
+msgid "F Y"
+msgstr "F Y"
+
+#: wpuseo.php:1871
+msgid "Day:"
+msgstr "Jour :"
+
+#: wpuseo.php:1871
+msgid "F j, Y"
+msgstr "j F Y"
+
+#: wpuseo.php:2693
+msgid ""
+"The cookie notice and the tracking codes (Google Analytics, Facebook Pixel, "
+"custom JS code) were removed in version 3.0.0. These settings are no longer "
+"used : move them to a dedicated plugin if you still need them."
+msgstr ""
+"Le bandeau cookies et les codes de suivi (Google Analytics, Facebook Pixel, "
+"code JS personnalisé) ont été retirés en version 3.0.0. Ces réglages ne sont "
+"plus utilisés : déplacez-les vers une extension dédiée si vous en avez "
+"encore besoin."
+
+#: wpuseo.php:2699
+msgid "I have moved these settings, delete them"
+msgstr "J’ai déplacé ces réglages, les supprimer"
+
+#: wpuseo.php:2705
+msgid "You are not allowed to do this."
+msgstr "Vous n’avez pas le droit de faire cela."
+
+#: wpuseo.php:2802
+msgid "Title tag content"
+msgstr "Contenu de la balise title"
+
+#: wpuseo.php:2808
+msgid "Meta description content"
+msgstr "Contenu de la méta-description"
+
+#: wpuseo.php:2816
+msgid "Twitter Title"
+msgstr "Titre Twitter"
+
+#: wpuseo.php:2822
+msgid "Twitter Description"
+msgstr "Description Twitter"
+
+#: wpuseo.php:2828
+msgid "Twitter Image"
+msgstr "Image Twitter"
+
+#: wpuseo.php:2836
+msgid "Open Graph og:title"
+msgstr "Open Graph og:title"
+
+#: wpuseo.php:2842
+msgid "Open Graph og:description"
+msgstr "Open Graph og:description"
+
+#: wpuseo.php:2848
+msgid "Open Graph og:image"
+msgstr "Open Graph og:image"
+
+#: wpuseo.php:2855
+msgid "Preview"
+msgstr "Aperçu"
+
+#: wpuseo.php:2861
+msgid "Save post to display updated values"
+msgstr "Enregistrer la publication pour afficher les valeurs mises à jour"
+
+#: wpuseo.php:2863
+msgid ""
+"The homepage SEO is managed in the SEO settings (Homepage section), not on "
+"this page: it stays valid if another page becomes the homepage, or if the "
+"homepage displays the latest posts."
+msgstr ""
+"Le SEO de la page d’accueil se gère dans les réglages SEO (section Page "
+"d’accueil), et non sur cette page : il reste valable si une autre page "
+"devient la page d’accueil, ou si la page d’accueil affiche les derniers "
+"articles."
+
+#: wpuseo.php:2864
+msgid "Edit the homepage SEO"
+msgstr "Modifier le SEO de la page d’accueil"
+
+#: inc/WPUBaseSettings/WPUBaseSettings.php:274
+#: inc/WPUBaseToolbox/WPUBaseToolbox.php:254
 msgid "No"
 msgstr "Non"
 
-#: .././inc/WPUBaseToolbox/WPUBaseToolbox.php:254
+#: inc/WPUBaseSettings/WPUBaseSettings.php:274
+#: inc/WPUBaseToolbox/WPUBaseToolbox.php:255
 msgid "Yes"
 msgstr "Oui"
 
-#: .././inc/WPUBaseToolbox/WPUBaseToolbox.php:397
+#: inc/WPUBaseSettings/WPUBaseSettings.php:326
+msgid "Check all"
+msgstr "Tout cocher"
+
+#: inc/WPUBaseSettings/WPUBaseSettings.php:327
+msgid "Uncheck all"
+msgstr "Tout décocher"
+
+#: inc/WPUBaseSettings/WPUBaseSettings.php:455
+#: inc/WPUBaseSettings/WPUBaseSettings.php:902
+msgid "Settings saved."
+msgstr "Réglages enregistrés."
+
+#: inc/WPUBaseSettings/WPUBaseSettings.php:524
+msgid "Upload New Media"
+msgstr "Téléverser un nouveau média"
+
+#: inc/WPUBaseSettings/WPUBaseSettings.php:600
+#, php-format
+msgid "This value is set by the constant %s and cannot be edited here."
+msgstr ""
+"Cette valeur est définie par la constante %s et ne peut pas être modifiée "
+"ici."
+
+#: inc/WPUBaseSettings/WPUBaseSettings.php:879
+msgid "You do not have sufficient permissions to access this page."
+msgstr "Vous n’avez pas les droits suffisants pour accéder à cette page."
+
+#: inc/WPUBaseSettings/WPUBaseSettings.php:909
+msgid "Save"
+msgstr "Enregistrer"
+
+#: inc/WPUBaseAdminPage/WPUBaseAdminPage.php:203
+msgid "Help"
+msgstr "Aide"
+
+#: inc/WPUBaseToolbox/WPUBaseToolbox.php:179
+msgid "Submit"
+msgstr "Envoyer"
+
+#: inc/WPUBaseToolbox/WPUBaseToolbox.php:205
+msgid "Previous"
+msgstr "Précédent"
+
+#: inc/WPUBaseToolbox/WPUBaseToolbox.php:206
+msgid "Next"
+msgstr "Suivant"
+
+#: inc/WPUBaseToolbox/WPUBaseToolbox.php:398
 #, php-format
 msgid "The field “%s” is required"
 msgstr "Le champ « %s » est obligatoire"
 
-#: .././inc/WPUBaseToolbox/WPUBaseToolbox.php:402
+#: inc/WPUBaseToolbox/WPUBaseToolbox.php:403
 #, php-format
 msgid "The field “%s” should be an email"
 msgstr "Le champ « %s » doit être un email"
 
-#: .././inc/WPUBaseToolbox/WPUBaseToolbox.php:715
+#: inc/WPUBaseToolbox/WPUBaseToolbox.php:814
 #, php-format
 msgid ""
 "The plugin <b>%s</b> depends on the following plugins. Please install and "
@@ -54,7 +594,7 @@ msgstr ""
 "Le plugin <b>%s</b> dépend des plugins suivants. Veuillez les installer et "
 "les activer :"
 
-#: .././inc/WPUBaseToolbox/WPUBaseToolbox.php:721
+#: inc/WPUBaseToolbox/WPUBaseToolbox.php:820
 #, php-format
 msgid ""
 "The plugin <b>%s</b> depends on the <b>%s</b> plugin. Please install and "
@@ -63,527 +603,23 @@ msgstr ""
 "Le plugin <b>%s</b> dépend du plugin <b>%s</b>. Merci de l’installer et de "
 "l’activer."
 
-#: .././inc/WPUBaseToolbox/WPUBaseToolbox.php:767
+#: inc/WPUBaseToolbox/WPUBaseToolbox.php:833
+#, php-format
+msgid ""
+"The plugin <b>%s</b> needs specific plugins versions. Please update them:"
+msgstr ""
+"L’extension <b>%s</b> nécessite des versions précises d’autres extensions. "
+"Merci de les mettre à jour :"
+
+#: inc/WPUBaseToolbox/WPUBaseToolbox.php:840
+#, php-format
+msgid ""
+"The plugin <b>%s</b> needs a specific <b>%s</b> plugin version. Please "
+"update it to at least version %s (current version: %s)."
+msgstr ""
+"L’extension <b>%s</b> nécessite une version précise de l’extension <b>%s</"
+"b>. Merci de la mettre à jour au moins en version %s (version actuelle : %s)."
+
+#: inc/WPUBaseToolbox/WPUBaseToolbox.php:886
 msgid "No data available."
 msgstr "Aucune donnée disponible."
-
-#: .././wpuseo.php:237
-msgid "Enhance SEO : Clean title, Nice metas, GDPR friendly Analytics."
-msgstr ""
-"Amélioration du référencement : Title propre, Belles métas, Analytics RGPD-"
-"friendly."
-
-#: .././wpuseo.php:257 .././wpuseo.php:360
-msgid "SEO Details"
-msgstr "Détails SEO"
-
-#: .././wpuseo.php:262 .././wpuseo.php:383
-msgid "SEO Details - Twitter"
-msgstr "Détails SEO - Twitter"
-
-#: .././wpuseo.php:268 .././wpuseo.php:407
-msgid "SEO Details - Open Graph"
-msgstr "Détails SEO - Open Graph"
-
-#: .././wpuseo.php:282 .././wpuseo.php:309 .././wpuseo.php:327
-#: .././wpuseo.php:365 .././wpuseo.php:536 .././wpuseo.php:746
-#: .././wpuseo.php:775 .././wpuseo.php:800
-msgid "Page title"
-msgstr "Titre de la page"
-
-#: .././wpuseo.php:289 .././wpuseo.php:314 .././wpuseo.php:332
-#: .././wpuseo.php:370 .././wpuseo.php:780 .././wpuseo.php:805
-msgid "Page description"
-msgstr "Description de la page"
-
-#: .././wpuseo.php:295 .././wpuseo.php:377
-msgid "Hide"
-msgstr "Masquer"
-
-#: .././wpuseo.php:296 .././wpuseo.php:378
-msgid "Hide from search engines"
-msgstr "Masquer des moteurs de recherche"
-
-#: .././wpuseo.php:303 .././wpuseo.php:321 .././wpuseo.php:769
-#: .././wpuseo.php:794
-msgid "Image"
-msgstr "Image"
-
-#: .././wpuseo.php:388
-msgid "Twitter:title"
-msgstr "Twitter:title"
-
-#: .././wpuseo.php:393
-msgid "Twitter:description"
-msgstr "Twitter:description"
-
-#: .././wpuseo.php:399 .././wpuseo.php:679
-msgid "Twitter:Image"
-msgstr "Twitter:Image"
-
-#: .././wpuseo.php:412
-msgid "OG:Title"
-msgstr "OG:Title"
-
-#: .././wpuseo.php:417
-msgid "OG:Description"
-msgstr "OG:Description"
-
-#: .././wpuseo.php:423 .././wpuseo.php:644
-msgid "OG:Image"
-msgstr "OG:Image"
-
-#: .././wpuseo.php:444
-msgid "Main"
-msgstr "Principal"
-
-#: .././wpuseo.php:448
-msgid "Homepage"
-msgstr "Page d'accueil"
-
-#: .././wpuseo.php:504
-msgid "Title separator"
-msgstr "Séparateur de titre"
-
-#: .././wpuseo.php:506
-msgid "Between site name and site description, or page name and site name"
-msgstr ""
-"Entre le nom du site et la description du site, ou le nom de la page et le "
-"nom du site"
-
-#: .././wpuseo.php:509
-msgid "Site name before page title"
-msgstr "Nom du site avant le titre de la page"
-
-#: .././wpuseo.php:516
-msgid "Meta keyword min length"
-msgstr "Longueur minimale d’un meta keyword"
-
-#: .././wpuseo.php:522
-msgid "Default SEO Thumbnail"
-msgstr "Miniature SEO par défaut"
-
-#: .././wpuseo.php:525
-msgid "If not filled, the current theme screenshot will be used"
-msgstr ""
-"S’il n’est pas rempli, la capture d’écran du thème en cours sera utilisée"
-
-#: .././wpuseo.php:531
-msgid "Hide title prefix"
-msgstr "Masquer le préfixe du titre"
-
-#: .././wpuseo.php:542 .././wpuseo.php:754
-msgid "Meta description"
-msgstr "Meta description"
-
-#: .././wpuseo.php:547
-msgid "Meta keywords"
-msgstr "Meta keywords"
-
-#: .././wpuseo.php:556 .././wpuseo.php:585 .././wpuseo.php:620
-msgid "Site verification ID"
-msgstr "ID de vérification de site"
-
-#: .././wpuseo.php:558 .././wpuseo.php:587 .././wpuseo.php:622
-msgid "Use the content attribute of the validation meta tag"
-msgstr "Utilisez l’attribut contenu de la balise meta de validation"
-
-#: .././wpuseo.php:565
-msgid "Custom JS Code"
-msgstr "Code JS personnalisé"
-
-#: .././wpuseo.php:568
-msgid "Custom tracking code : Plugged to cookie notice if enabled. No HTML !"
-msgstr ""
-"Code de suivi personnalisé : branché au Cookie Notice s’il est activé. Pas "
-"de HTML !"
-
-#: .././wpuseo.php:575
-#, php-format
-msgid "%s content"
-msgstr "Contenu de %s"
-
-#: .././wpuseo.php:579
-#, php-format
-msgid "Content of the %s file"
-msgstr "Contenu du fichier %s"
-
-#: .././wpuseo.php:592
-msgid "Google Analytics ID"
-msgstr "Google Analytics ID"
-
-#: .././wpuseo.php:596
-msgid "Enable Analytics for logged-in users"
-msgstr "Activer Analytics pour les utilisateurs connectés"
-
-#: .././wpuseo.php:601
-msgid "Enable anonymizeIp for Analytics"
-msgstr "Activer anonymizeIp pour Analytics"
-
-#: .././wpuseo.php:606
-msgid "Cookie expiration for Analytics (in sec)"
-msgstr "Expiration des cookies pour Analytics (en sec)"
-
-#: .././wpuseo.php:609
-msgid "If not filled, will use Google’s default value."
-msgstr "S’il n’est pas rempli, la valeur par défaut de Google sera utilisée."
-
-#: .././wpuseo.php:615
-msgid "Enable Open Graph metas"
-msgstr "Activer les balises Open Graph"
-
-#: .././wpuseo.php:625
-msgid "FB:Admins ID"
-msgstr "FB:Admins ID"
-
-#: .././wpuseo.php:629
-msgid "FB:App ID"
-msgstr "FB:App ID"
-
-#: .././wpuseo.php:634
-msgid "FB:Pixel ID"
-msgstr "FB:Pixel ID"
-
-#: .././wpuseo.php:638
-msgid "Enable FB:Pixel for logged-in users"
-msgstr "Activer FB:Pixel pour les utilisateurs connectés"
-
-#: .././wpuseo.php:649
-msgid "OG:Title Home"
-msgstr "OG:Title de la page d’accueil"
-
-#: .././wpuseo.php:653
-msgid "OG:Description Home"
-msgstr "OG:Description de la page d’accueil"
-
-#: .././wpuseo.php:660
-msgid "Enable Twitter metas"
-msgstr "Activer les metas Twitter"
-
-#: .././wpuseo.php:665
-msgid "Twitter site @username"
-msgstr "Twitter @username du site"
-
-#: .././wpuseo.php:669
-msgid "Twitter ads ID"
-msgstr "Twitter ads ID"
-
-#: .././wpuseo.php:673
-msgid "Twitter:Card format"
-msgstr "Twitter:Card format"
-
-#: .././wpuseo.php:684
-msgid "Title Home"
-msgstr "Titre Accueil"
-
-#: .././wpuseo.php:688
-msgid "Description Home"
-msgstr "Description de la page d’accueil"
-
-#: .././wpuseo.php:696
-msgid "Enable Cookie Notice"
-msgstr "Activer le Cookie Notice"
-
-#: .././wpuseo.php:701
-msgid "Track before cookie check"
-msgstr "Suivi avant la vérification des cookies"
-
-#: .././wpuseo.php:704
-msgid "For test purposes only : do not use in production !"
-msgstr "Pour les tests seulement : ne pas utiliser en production !"
-
-#: .././wpuseo.php:707
-msgid "Banner text"
-msgstr "Texte de la bannière"
-
-#: .././wpuseo.php:713
-msgid "\"Accept\" button text"
-msgstr "Texte bouton « Accepter »"
-
-#: .././wpuseo.php:719
-msgid "\"Refuse\" button text"
-msgstr "Texte bouton « Refuser »"
-
-#: .././wpuseo.php:725
-msgid "Display \"refuse\" button"
-msgstr "Afficher le bouton « refuser »"
-
-#: .././wpuseo.php:730
-msgid "Duration of choice (in days)"
-msgstr "Durée du choix (en jours)"
-
-#: .././wpuseo.php:736
-msgid "Support DoNotTrack"
-msgstr "Support de DoNotTrack"
-
-#: .././wpuseo.php:764
-msgid "Twitter"
-msgstr "Twitter"
-
-#: .././wpuseo.php:789
-msgid "Open Graph"
-msgstr "Open Graph"
-
-#: .././wpuseo.php:1051 .././wpuseo.php:1097
-msgid "404 Error"
-msgstr "Erreur 404"
-
-#: .././wpuseo.php:1054
-#, php-format
-msgid "Search results for \"%s\""
-msgstr "Résultats de recherche pour \"%s\""
-
-#: .././wpuseo.php:1057
-msgid "Archive"
-msgstr "Archive"
-
-#: .././wpuseo.php:1063
-msgid "Tag:"
-msgstr "Tag :"
-
-#: .././wpuseo.php:1066
-msgid "Category:"
-msgstr "Catégorie :"
-
-#: .././wpuseo.php:1075
-msgid "Author:"
-msgstr "Auteur :"
-
-#: .././wpuseo.php:1078
-msgid "Year:"
-msgstr "Année :"
-
-#: .././wpuseo.php:1078
-msgid "Y"
-msgstr "Y"
-
-#: .././wpuseo.php:1081
-msgid "Month:"
-msgstr "Mois :"
-
-#: .././wpuseo.php:1081
-msgid "F Y"
-msgstr "F Y"
-
-#: .././wpuseo.php:1084
-msgid "Day:"
-msgstr "Jour :"
-
-#: .././wpuseo.php:1084
-msgid "F j, Y"
-msgstr "j F Y"
-
-#: .././wpuseo.php:1875
-msgid "a certified GDPR plugin"
-msgstr "un plugin RGPD certifié"
-
-#: .././wpuseo.php:1967
-msgid ""
-"This website uses cookies to ensure you get the best experience on our "
-"website."
-msgstr ""
-"Ce site utilise des cookies pour vous garantir la meilleure expérience "
-"utilisateur."
-
-#: .././wpuseo.php:1973
-msgid "Accept"
-msgstr "Accepter"
-
-#: .././wpuseo.php:1979
-msgid "Refuse"
-msgstr "Refuser"
-
-#: .././wpuseo.php:2354
-msgid "Title tag content"
-msgstr "Contenu de la balise title"
-
-#: .././wpuseo.php:2360
-msgid "Meta description content"
-msgstr "Contenu de la méta-description"
-
-#: .././wpuseo.php:2368
-msgid "Twitter Title"
-msgstr "Titre Twitter"
-
-#: .././wpuseo.php:2374
-msgid "Twitter Description"
-msgstr "Description Twitter"
-
-#: .././wpuseo.php:2380
-msgid "Twitter Image"
-msgstr "Image Twitter"
-
-#: .././wpuseo.php:2388
-msgid "Open Graph og:title"
-msgstr "Open Graph og:title"
-
-#: .././wpuseo.php:2394
-msgid "Open Graph og:description"
-msgstr "Open Graph og:description"
-
-#: .././wpuseo.php:2400
-msgid "Open Graph og:image"
-msgstr "Open Graph og:image"
-
-#: .././wpuseo.php:2407
-msgid "Preview"
-msgstr "Aperçu"
-
-#: .././wpuseo.php:2413
-msgid "Save post to display updated values"
-msgstr "Enregistrer la publication pour afficher les valeurs mises à jour"
-
-#: .././wpuseo.php:2414
-msgid "Edit in site options to display updated values"
-msgstr ""
-"Modifier dans les options du site pour afficher les valeurs mises à jour"
-
-#: .././wpuseo.php
-msgid "SEO metas for this archive"
-msgstr "Métadonnées SEO de cette archive"
-
-#: .././wpuseo.php
-msgid "Archive metas have been updated."
-msgstr "Les métadonnées de l'archive ont été mises à jour."
-
-#: .././wpuseo.php
-msgid "Twitter &amp; Open Graph : advanced settings"
-msgstr "Twitter &amp; Open Graph : réglages avancés"
-
-#~ msgid "SEO Details - Facebook"
-#~ msgstr "Détails SEO - Facebook"
-
-#~ msgid "Og:Image"
-#~ msgstr "Og:Image"
-
-#~ msgid "Enable Facebook metas"
-#~ msgstr "Activer les metas Facebook"
-
-#~ msgid "Facebook"
-#~ msgstr "Facebook"
-
-#~ msgid "Facebook og:title"
-#~ msgstr "Facebook og:title"
-
-#~ msgid "Facebook og:description"
-#~ msgstr "Facebook og:description"
-
-#~ msgid "Facebook og:image"
-#~ msgstr "Facebook og:image"
-
-#~ msgid "Cookie expirations for Analytics (in sec)"
-#~ msgstr "Expiration des cookies pour Analytics (en sec)"
-
-#~ msgid "If not filled, defaults to the current theme screenshot"
-#~ msgstr ""
-#~ "S’il n’est pas rempli, par défaut à la capture d’écran thème en cours"
-
-#~ msgid "Main meta description"
-#~ msgstr "Meta description principale"
-
-#~ msgid "Main meta keywords"
-#~ msgstr "Meta keywords principaux"
-
-#~ msgid "FB:Image"
-#~ msgstr "FB:Image"
-
-#~ msgid ""
-#~ "Use the content attribute of the validation meta tag (&lt;meta "
-#~ "name=\"google-site-verification\" content=\"THECODE\" /&gt;)"
-#~ msgstr ""
-#~ "Utilisez l’attribut contenu de la balise meta de validation (&lt;meta "
-#~ "name=\"google-site-verification\" content=\"THECODE\" /&gt;)"
-
-#~ msgid "Google verification ID"
-#~ msgstr "ID verification Google"
-
-#~ msgid ""
-#~ "This plugin depends on the WPUOptions plugin. Please install and activate "
-#~ "it."
-#~ msgstr ""
-#~ "Ce plugin est dépendant du plugin WPUOptions. Merci de l'installer et de "
-#~ "l'activer."
-
-#~ msgid "Hide Prefix title"
-#~ msgstr "Masquer le prefix"
-
-#~ msgid "Prefix title"
-#~ msgstr "Préfixer le titre"
-
-#~ msgid "Home"
-#~ msgstr "Accueil"
-
-#~ msgid "Home page title"
-#~ msgstr "Titre de la page d'accueil"
-
-#~ msgid "Prefix home title"
-#~ msgstr "Prefixer le titre de la page d'accueil"
-
-msgid "Schema.org type"
-msgstr "Type Schema.org"
-
-msgid "Canonical URL"
-msgstr "URL canonique"
-
-msgid "Absolute URL. Leave empty to use the page URL. Avoid combining with \"Hide from search engines\"."
-msgstr "URL absolue. Laisser vide pour utiliser l’URL de la page. Éviter de combiner avec « Masquer des moteurs de recherche »."
-
-msgid "Generate with AI"
-msgstr "Générer avec l’IA"
-
-msgid "Generating..."
-msgstr "Génération en cours..."
-
-msgid "The generation failed. Please try again."
-msgstr "La génération a échoué. Veuillez réessayer."
-
-msgid "Suggest links (AI)"
-msgstr "Suggérer des liens (IA)"
-
-msgid "Link suggestions (AI)"
-msgstr "Suggestions de liens (IA)"
-
-msgid "Looking for links..."
-msgstr "Recherche de liens en cours..."
-
-msgid "The analysis failed."
-msgstr "L’analyse a échoué."
-
-msgid "Try again"
-msgstr "Réessayer"
-
-msgid "This text is too long: please select a part of it."
-msgstr "Ce texte est trop long : sélectionnez-en une partie."
-
-msgid "No suggestion for this text."
-msgstr "Aucune suggestion pour ce texte."
-
-msgid "Do not link"
-msgstr "Ne pas lier"
-
-msgid "Insert the selected links"
-msgstr "Insérer les liens choisis"
-
-msgid "Cancel"
-msgstr "Annuler"
-
-msgid "A physical %s file exists and will be served instead."
-msgstr "Un fichier %s physique existe et sera servi à la place."
-
-msgid "Currently hidden: search engines are discouraged from indexing this site (Settings > Reading)."
-msgstr "Masqué actuellement : les moteurs de recherche sont découragés d’indexer ce site (Réglages > Lecture)."
-
-msgid "Generate llms.txt"
-msgstr "Générer le llms.txt"
-
-msgid "Automatically generate the llms.txt file if its content is empty."
-msgstr "Générer automatiquement le fichier llms.txt si son contenu est vide."
-
-msgid "Important content"
-msgstr "Contenu important"
-
-msgid "Highlighted (llms.txt)"
-msgstr "Mis en avant (llms.txt)"
-
-msgid "Pillar page (llms.txt, link suggestions)"
-msgstr "Page pilier (llms.txt, suggestions de liens)"

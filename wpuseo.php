@@ -6,7 +6,7 @@ Plugin Name: WPU SEO
 Plugin URI: https://github.com/WordPressUtilities/wpuseo
 Update URI: https://github.com/WordPressUtilities/wpuseo
 Description: Enhance SEO : Clean title, Nice metas, GDPR friendly Analytics.
-Version: 2.38.0
+Version: 3.0.0
 Author: Darklg
 Author URI: https://darklg.me/
 Text Domain: wpuseo
@@ -14,6 +14,7 @@ Domain Path: /lang
 Requires at least: 6.9
 Requires PHP: 8.0
 Network: Optional
+Tested up to: 7.1
 License: MIT License
 License URI: https://opensource.org/licenses/MIT
 Contributors: @boiteaweb, @CecileBr
@@ -21,7 +22,9 @@ Contributors: @boiteaweb, @CecileBr
 
 class WPUSEO {
     public $basetoolbox;
-    public $plugin_version = '2.38.0';
+    public $adminpages;
+    public $settings_obj;
+    public $plugin_version = '3.0.0';
     private $active_wp_title = true;
     private $active_metas = true;
     private $fake_txt_files = array('ads', 'robots', 'llms');
@@ -36,7 +39,23 @@ class WPUSEO {
     public $boxes_pt_with_archive;
     private $twitter_cards;
     private $settings_update;
-    private $cookie_notice_tracking_feature_flag;
+    private $removed_tracking_options = array(
+        'wpu_seo_cookies__enable_notice',
+        'wpu_seo_cookies__enable_tracking',
+        'wpu_seo_cookies__text',
+        'wpu_seo_cookies__button_accept',
+        'wpu_seo_cookies__button_refuse',
+        'wpu_seo_cookies__display_refuse',
+        'wpu_seo_cookies__duration_choice',
+        'wpu_seo_cookies__support_dnt',
+        'wputh_ua_analytics',
+        'wputh_analytics_enableloggedin',
+        'wputh_analytics_enableanonymizeip',
+        'wputh_analytics_cookie_expires',
+        'wputh_fb_pixel',
+        'wputh_fbpixel_enableloggedin',
+        'wputh_custom_tracking_code'
+    );
     private $link_suggestions_post_id = null;
 
     public function __construct() {
@@ -52,7 +71,6 @@ class WPUSEO {
 
         $this->active_wp_title = !apply_filters('wpuseo__disable__wp_title', false);
         $this->active_metas = !apply_filters('wpuseo__disable__metas', false);
-        $this->cookie_notice_tracking_feature_flag = apply_filters('wpuseo__cookie_notice_tracking_feature_flag', true);
 
         $this->run_migrations();
 
@@ -105,48 +123,12 @@ class WPUSEO {
             'wp_sitemaps_taxonomies_query_args'
         ), 10, 2);
 
-        // Cookies
-        add_action('wp_head', array(&$this,
-            'wp_head_cookie_helper'
-        ), 10, 0);
-        add_action('wp_enqueue_scripts', array(&$this,
-            'wp_enqueue_scripts'
-        ), 10, 0);
-        add_action('wp_footer', array(&$this,
-            'wp_footer'
-        ), 50, 0);
-        add_action('rocket_excluded_inline_js_content', array(&$this,
-            'rocket_excluded_inline_js_content'
-        ), 10, 1);
-
-        add_action('wp_head', array(&$this,
-            'display_google_analytics_code'
-        ), 99, 0);
-        add_action('wp_head', array(&$this,
-            'display_facebook_pixel_code'
-        ), 99, 0);
-        add_action('wp_head', array(&$this,
-            'display_custom_tracking'
-        ), 99, 0);
-        add_action('woocommerce_thankyou', array(&$this,
-            'display_facebook_pixel_code__thankyou'
-        ), 99, 1);
-
         // Clean WP Head
         add_action('template_redirect', array(&$this,
             'clean_wordpress_head'
         ));
 
         // Admin boxes
-        add_filter('wpu_options_tabs', array(&$this,
-            'add_tabs'
-        ), 99, 1);
-        add_filter('wpu_options_boxes', array(&$this,
-            'add_boxes'
-        ), 99, 1);
-        add_filter('wpu_options_fields', array(&$this,
-            'add_fields'
-        ), 99, 1);
         add_filter('admin_head', array(&$this,
             'remove_boxes'
         ), 99);
@@ -162,10 +144,21 @@ class WPUSEO {
             'archive_metas__display'
         ));
 
-        // Cookie notice deprecated alert
-        add_filter('admin_head', array(&$this,
-            'cookie_notice_flag_deprecated_alert'
-        ), 99);
+        // SEO stats
+        add_action('wp_ajax_wpuseo_orphan_pillars', array(&$this,
+            'stats__ajax_orphan_pillars'
+        ));
+        add_action('pre_get_posts', array(&$this,
+            'stats__incomplete_pre_get_posts'
+        ));
+
+        // Removed tracking features (3.0.0)
+        add_action('admin_notices', array(&$this,
+            'removed_tracking__notice'
+        ));
+        add_action('admin_post_wpuseo_removed_tracking_delete', array(&$this,
+            'removed_tracking__delete'
+        ));
 
         // User boxes
         add_filter('wpu_usermetas_sections', array(&$this,
@@ -257,11 +250,6 @@ class WPUSEO {
 
         /* Dependencies */
         $this->basetoolbox->check_plugins_dependencies(array(
-            'wpuoptions' => array(
-                'path' => 'wpuoptions/wpuoptions.php',
-                'url' => 'https://github.com/WordPressUtilities/wpuoptions',
-                'name' => 'WPU Options'
-            ),
             'wputaxometas' => array(
                 'path' => 'wputaxometas/wputaxometas.php',
                 'url' => 'https://github.com/WordPressUtilities/wputaxometas',
@@ -273,6 +261,13 @@ class WPUSEO {
                 'name' => 'WPU User Metas'
             )
         ));
+
+        /* Late : post types registered by themes on init are known */
+        if (is_admin()) {
+            add_action('init', array(&$this,
+                'set_admin'
+            ), 99);
+        }
     }
 
     public function load_translation() {
@@ -301,18 +296,18 @@ class WPUSEO {
 
     public function post_meta_boxes($boxes) {
         $boxes['wpuseo_box'] = array(
-            'name' => $this->__('SEO Details'),
+            'name' => __('SEO Details', 'wpuseo'),
             'post_type' => $this->boxes_pt
         );
         if ($this->active_metas && $this->enable_twitter_metas) {
             $boxes['wpuseo_box_twitter'] = array(
-                'name' => $this->__('SEO Details - Twitter'),
+                'name' => __('SEO Details - Twitter', 'wpuseo'),
                 'post_type' => $this->boxes_pt
             );
         }
         if ($this->active_metas && $this->enable_facebook_metas) {
             $boxes['wpuseo_box_facebook'] = array(
-                'name' => $this->__('SEO Details - Open Graph'),
+                'name' => __('SEO Details - Open Graph', 'wpuseo'),
                 'post_type' => $this->boxes_pt
             );
         }
@@ -326,40 +321,40 @@ class WPUSEO {
         if ($this->active_wp_title) {
             $fields['wpuseo_post_title'] = array(
                 'box' => 'wpuseo_box',
-                'name' => $this->__('Page title'),
+                'name' => __('Page title', 'wpuseo'),
                 'lang' => true
             );
         }
         if ($this->active_metas) {
             $fields['wpuseo_post_description'] = array(
                 'box' => 'wpuseo_box',
-                'name' => $this->__('Page description'),
+                'name' => __('Page description', 'wpuseo'),
                 'type' => 'textarea',
                 'lang' => true
             );
             $fields['wpuseo_hide_search'] = array(
                 'box' => 'wpuseo_box',
-                'name' => $this->__('Hide'),
-                'checkbox_label' => $this->__('Hide from search engines'),
+                'name' => __('Hide', 'wpuseo'),
+                'checkbox_label' => __('Hide from search engines', 'wpuseo'),
                 'type' => 'checkbox'
             );
             $fields['wpuseo_important_content'] = array(
                 'box' => 'wpuseo_box',
-                'name' => $this->__('Important content'),
-                'checkbox_label' => $this->__('Pillar page (llms.txt, link suggestions)'),
+                'name' => __('Important content', 'wpuseo'),
+                'checkbox_label' => __('Pillar page (llms.txt, link suggestions)', 'wpuseo'),
                 'type' => 'checkbox'
             );
             $fields['wpuseo_post_canonical'] = array(
                 'box' => 'wpuseo_box',
-                'name' => $this->__('Canonical URL'),
+                'name' => __('Canonical URL', 'wpuseo'),
                 'type' => 'url',
-                'help' => esc_html($this->__('Absolute URL. Leave empty to use the page URL. Avoid combining with "Hide from search engines".'))
+                'help' => esc_html(__('Absolute URL. Leave empty to use the page URL. Avoid combining with "Hide from search engines".', 'wpuseo'))
             );
             $schema_pt = $this->get_admin_post_type();
             if ($schema_pt != 'product') {
                 $fields['wpuseo_schema_type'] = array(
                     'box' => 'wpuseo_box',
-                    'name' => $this->__('Schema.org type'),
+                    'name' => __('Schema.org type', 'wpuseo'),
                     'placeholder' => $this->get_default_schema_type($schema_pt)
                 );
             }
@@ -367,36 +362,36 @@ class WPUSEO {
         /* Twitter */
         $fields['wpuseo_post_image_twitter'] = array(
             'box' => 'wpuseo_box_twitter',
-            'name' => $this->__('Image'),
+            'name' => __('Image', 'wpuseo'),
             'type' => 'image',
             'lang' => true
         );
         $fields['wpuseo_post_title_twitter'] = array(
             'box' => 'wpuseo_box_twitter',
-            'name' => $this->__('Page title'),
+            'name' => __('Page title', 'wpuseo'),
             'lang' => true
         );
         $fields['wpuseo_post_description_twitter'] = array(
             'box' => 'wpuseo_box_twitter',
-            'name' => $this->__('Page description'),
+            'name' => __('Page description', 'wpuseo'),
             'type' => 'textarea',
             'lang' => true
         );
         /* Open Graph */
         $fields['wpuseo_post_image_facebook'] = array(
             'box' => 'wpuseo_box_facebook',
-            'name' => $this->__('Image'),
+            'name' => __('Image', 'wpuseo'),
             'type' => 'attachment',
             'lang' => true
         );
         $fields['wpuseo_post_title_facebook'] = array(
             'box' => 'wpuseo_box_facebook',
-            'name' => $this->__('Page title'),
+            'name' => __('Page title', 'wpuseo'),
             'lang' => true
         );
         $fields['wpuseo_post_description_facebook'] = array(
             'box' => 'wpuseo_box_facebook',
-            'name' => $this->__('Page description'),
+            'name' => __('Page description', 'wpuseo'),
             'type' => 'textarea',
             'lang' => true
         );
@@ -528,7 +523,7 @@ class WPUSEO {
     }
 
     private function get_ai_button($field_id) {
-        return '<button type="button" class="button-link" data-wpuseo-ai="' . esc_attr($field_id) . '">' . esc_html($this->__('Generate with AI')) . '</button> <span role="status" data-wpuseo-ai-status></span>';
+        return '<button type="button" class="button-link" data-wpuseo-ai="' . esc_attr($field_id) . '">' . esc_html(__('Generate with AI', 'wpuseo')) . '</button> <span role="status" data-wpuseo-ai-status></span>';
     }
 
     public function ai_enqueue_scripts() {
@@ -541,8 +536,8 @@ class WPUSEO {
             'ajax_url' => admin_url('admin-ajax.php'),
             'nonce' => wp_create_nonce('wpuseo_ai_generate_' . $post_id),
             'post_id' => $post_id,
-            'txt_loading' => $this->__('Generating...'),
-            'txt_error' => $this->__('The generation failed. Please try again.')
+            'txt_loading' => __('Generating...', 'wpuseo'),
+            'txt_error' => __('The generation failed. Please try again.', 'wpuseo')
         ));
     }
 
@@ -704,16 +699,16 @@ class WPUSEO {
             'ajax_url' => admin_url('admin-ajax.php'),
             'nonce' => wp_create_nonce('wpuseo_link_suggestions_' . $post_id),
             'post_id' => $post_id,
-            'txt_button' => $this->__('Suggest links (AI)'),
-            'txt_title' => $this->__('Link suggestions (AI)'),
-            'txt_loading' => $this->__('Looking for links...'),
-            'txt_error' => $this->__('The analysis failed.'),
-            'txt_retry' => $this->__('Try again'),
-            'txt_too_long' => $this->__('This text is too long: please select a part of it.'),
-            'txt_none' => $this->__('No suggestion for this text.'),
-            'txt_no_link' => $this->__('Do not link'),
-            'txt_insert' => $this->__('Insert the selected links'),
-            'txt_cancel' => $this->__('Cancel')
+            'txt_button' => __('Suggest links (AI)', 'wpuseo'),
+            'txt_title' => __('Link suggestions (AI)', 'wpuseo'),
+            'txt_loading' => __('Looking for links...', 'wpuseo'),
+            'txt_error' => __('The analysis failed.', 'wpuseo'),
+            'txt_retry' => __('Try again', 'wpuseo'),
+            'txt_too_long' => __('This text is too long: please select a part of it.', 'wpuseo'),
+            'txt_none' => __('No suggestion for this text.', 'wpuseo'),
+            'txt_no_link' => __('Do not link', 'wpuseo'),
+            'txt_insert' => __('Insert the selected links', 'wpuseo'),
+            'txt_cancel' => __('Cancel', 'wpuseo')
         ));
         return $init;
     }
@@ -798,52 +793,52 @@ class WPUSEO {
             'post_tag'
         ));
         $fields['wpuseo_title'] = array(
-            'label' => $this->__('SEO Details'),
+            'label' => __('SEO Details', 'wpuseo'),
             'type' => 'title',
             'taxonomies' => $taxonomies
         );
         $fields['wpuseo_taxo_title'] = array(
-            'label' => $this->__('Page title'),
+            'label' => __('Page title', 'wpuseo'),
             'taxonomies' => $taxonomies,
             'lang' => $lang
         );
         $fields['wpuseo_taxo_description'] = array(
-            'label' => $this->__('Page description'),
+            'label' => __('Page description', 'wpuseo'),
             'taxonomies' => $taxonomies,
             'type' => 'textarea',
             'lang' => $lang
         );
         $fields['wpuseo_hide_search'] = array(
             'taxonomies' => $taxonomies,
-            'label' => $this->__('Hide'),
-            'long_label' => $this->__('Hide from search engines'),
+            'label' => __('Hide', 'wpuseo'),
+            'long_label' => __('Hide from search engines', 'wpuseo'),
             'type' => 'checkbox'
         );
         $fields['wpuseo_important_content'] = array(
             'taxonomies' => $taxonomies,
-            'label' => $this->__('Important content'),
-            'long_label' => $this->__('Highlighted (llms.txt)'),
+            'label' => __('Important content', 'wpuseo'),
+            'long_label' => __('Highlighted (llms.txt)', 'wpuseo'),
             'type' => 'checkbox'
         );
         if ($this->enable_twitter_metas) {
             $fields['wpuseo_title_twitter'] = array(
-                'label' => $this->__('SEO Details - Twitter'),
+                'label' => __('SEO Details - Twitter', 'wpuseo'),
                 'type' => 'title',
                 'taxonomies' => $taxonomies
             );
             $fields['wpuseo_taxo_title_twitter'] = array(
-                'label' => $this->__('Twitter:title'),
+                'label' => __('Twitter:title', 'wpuseo'),
                 'taxonomies' => $taxonomies,
                 'lang' => $lang
             );
             $fields['wpuseo_taxo_description_twitter'] = array(
-                'label' => $this->__('Twitter:description'),
+                'label' => __('Twitter:description', 'wpuseo'),
                 'type' => 'textarea',
                 'taxonomies' => $taxonomies,
                 'lang' => $lang
             );
             $fields['wpuseo_taxo_image_twitter'] = array(
-                'label' => $this->__('Twitter:Image'),
+                'label' => __('Twitter:Image', 'wpuseo'),
                 'type' => 'attachment',
                 'taxonomies' => $taxonomies
             );
@@ -851,23 +846,23 @@ class WPUSEO {
         }
         if ($this->enable_facebook_metas) {
             $fields['wpuseo_title_facebook'] = array(
-                'label' => $this->__('SEO Details - Open Graph'),
+                'label' => __('SEO Details - Open Graph', 'wpuseo'),
                 'type' => 'title',
                 'taxonomies' => $taxonomies
             );
             $fields['wpuseo_taxo_title_facebook'] = array(
-                'label' => $this->__('OG:Title'),
+                'label' => __('OG:Title', 'wpuseo'),
                 'taxonomies' => $taxonomies,
                 'lang' => $lang
             );
             $fields['wpuseo_taxo_description_facebook'] = array(
-                'label' => $this->__('OG:Description'),
+                'label' => __('OG:Description', 'wpuseo'),
                 'type' => 'textarea',
                 'taxonomies' => $taxonomies,
                 'lang' => $lang
             );
             $fields['wpuseo_taxo_image_facebook'] = array(
-                'label' => $this->__('OG:Image'),
+                'label' => __('OG:Image', 'wpuseo'),
                 'type' => 'attachment',
                 'taxonomies' => $taxonomies
             );
@@ -876,396 +871,580 @@ class WPUSEO {
     }
 
     /* ----------------------------------------------------------
-      Admin Options
+      Admin pages & settings
     ---------------------------------------------------------- */
 
-    public function add_tabs($tabs) {
-        $tabs['wpu_seo'] = array(
-            'name' => 'Options SEO'
-        );
-        return $tabs;
+    public function get_capability() {
+        return apply_filters('wpuseo__capability', 'edit_others_posts');
     }
 
-    public function add_boxes($boxes) {
+    public function set_admin() {
+        $capability = $this->get_capability();
+
+        foreach ($this->boxes_pt as $post_type) {
+            add_filter('views_edit-' . $post_type, array(&$this,
+                'stats__incomplete_view'
+            ));
+        }
+
+        require_once __DIR__ . '/inc/WPUBaseAdminPage/WPUBaseAdminPage.php';
+        $this->adminpages = new \wpuseo\WPUBaseAdminPage();
+        $this->adminpages->init(array(
+            'id' => 'wpuseo',
+            'level' => $capability,
+            'basename' => plugin_basename(__FILE__)
+        ), array(
+            'main' => array(
+                'menu_name' => 'SEO',
+                'name' => __('SEO statistics', 'wpuseo'),
+                'icon_url' => 'dashicons-chart-bar',
+                'has_form' => false,
+                'function_content' => array(&$this,
+                    'page_content__main'
+                )
+            )
+        ));
+
+        /* Same option names as the former WPU Options tab : no data migration */
+        require_once __DIR__ . '/inc/WPUBaseSettings/WPUBaseSettings.php';
+        $this->settings_obj = new \wpuseo\WPUBaseSettings(array(
+            'create_page' => true,
+            'parent_page' => 'wpuseo-main',
+            'parent_page_url' => 'admin.php',
+            'plugin_basename' => plugin_basename(__FILE__),
+            'plugin_name' => 'WPU SEO',
+            'menu_name' => __('Settings', 'wpuseo'),
+            'plugin_id' => 'wpuseo-settings',
+            'option_id' => 'wpuseo_options',
+            'storage' => 'single',
+            'user_cap' => $capability,
+            'sections' => apply_filters('wpuseo__settings_sections', $this->get_settings_sections())
+        ), apply_filters('wpuseo__settings', $this->get_settings()));
+    }
+
+    public function get_settings_url() {
+        return admin_url('admin.php?page=wpuseo-settings');
+    }
+
+    /* Overview : kept light (cached counts only), computed stats are on the detail view */
+    public function page_content__main() {
+        $post_type = isset($_GET['post_type']) ? sanitize_key($_GET['post_type']) : '';
+        if ($post_type && in_array($post_type, $this->boxes_pt) && post_type_exists($post_type)) {
+            $this->stats__page_detail($post_type);
+            return;
+        }
+        echo '<table class="widefat striped">';
+        echo '<thead><tr><th>' . esc_html(__('Post type', 'wpuseo')) . '</th><th>' . esc_html(__('Published', 'wpuseo')) . '</th><th></th></tr></thead>';
+        echo '<tbody>';
+        foreach ($this->boxes_pt as $post_type) {
+            $post_type_object = get_post_type_object($post_type);
+            if (!$post_type_object) {
+                continue;
+            }
+            $count = wp_count_posts($post_type);
+            $detail_url = add_query_arg('post_type', $post_type, $this->adminpages->get_page_url('main'));
+            echo '<tr>';
+            echo '<td>' . esc_html($post_type_object->label) . '</td>';
+            echo '<td>' . intval($count->publish) . '</td>';
+            echo '<td><a href="' . esc_url($detail_url) . '">' . esc_html(__('Details', 'wpuseo')) . '</a></td>';
+            echo '</tr>';
+        }
+        echo '</tbody>';
+        echo '</table>';
+    }
+
+    /* ----------------------------------------------------------
+      SEO stats
+    ---------------------------------------------------------- */
+
+    /* WPML / Polylang only (qTranslate ignored) */
+    private function stats__get_languages() {
+        if (function_exists('pll_languages_list')) {
+            return array_combine(pll_languages_list(array('fields' => 'slug')), pll_languages_list(array('fields' => 'name')));
+        }
+        if (function_exists('icl_get_languages')) {
+            return wp_list_pluck(icl_get_languages('skip_missing=0'), 'native_name', 'code');
+        }
+        return array();
+    }
+
+    private function stats__get_current_language() {
+        $lang = isset($_REQUEST['lang']) ? sanitize_key($_REQUEST['lang']) : '';
+        return array_key_exists($lang, $this->stats__get_languages()) ? $lang : '';
+    }
+
+    /* FROM / WHERE shared by every stats query : published contents of a post type, in a language */
+    private function stats__get_sql_base($post_type, $lang) {
+        global $wpdb;
+        $join = '';
+        if ($lang && function_exists('pll_languages_list')) {
+            $join = $wpdb->prepare(" INNER JOIN {$wpdb->term_relationships} lang_tr ON lang_tr.object_id = p.ID
+                INNER JOIN {$wpdb->term_taxonomy} lang_tt ON lang_tt.term_taxonomy_id = lang_tr.term_taxonomy_id AND lang_tt.taxonomy = 'language'
+                INNER JOIN {$wpdb->terms} lang_t ON lang_t.term_id = lang_tt.term_id AND lang_t.slug = %s", $lang);
+        } elseif ($lang && function_exists('icl_get_languages')) {
+            $join = $wpdb->prepare(" INNER JOIN {$wpdb->prefix}icl_translations lang_it ON lang_it.element_id = p.ID AND lang_it.element_type = CONCAT('post_', p.post_type) AND lang_it.language_code = %s", $lang);
+        }
+        $where = $wpdb->prepare("p.post_type = %s AND p.post_status = 'publish'", $post_type);
+        $home_ids = $this->stats__get_excluded_ids();
+        if ($home_ids) {
+            $where .= ' AND p.ID NOT IN (' . implode(',', $home_ids) . ')';
+        }
+        return array(
+            'from' => "{$wpdb->posts} p" . $join,
+            'where' => $where
+        );
+    }
+
+    /* Front page SEO comes from the settings (wpu_home_*), not from its metas */
+    private function stats__get_excluded_ids() {
+        return array_values(array_filter(array_map('intval', $this->get_home_page_ids())));
+    }
+
+    private function stats__get_pillar_ids($post_type, $lang) {
+        global $wpdb;
+        $sql = $this->stats__get_sql_base($post_type, $lang);
+        return array_map('intval', $wpdb->get_col("SELECT p.ID FROM {$sql['from']}
+            INNER JOIN {$wpdb->postmeta} pillar ON pillar.post_id = p.ID AND pillar.meta_key = 'wpuseo_important_content' AND pillar.meta_value = '1'
+            WHERE {$sql['where']} ORDER BY p.post_title ASC"));
+    }
+
+    private function stats__page_detail($post_type) {
+        global $wpdb;
+        $post_type_object = get_post_type_object($post_type);
+        $languages = $this->stats__get_languages();
+        $lang = $this->stats__get_current_language();
+
+        /* One grouped query : no get_post_meta loop */
+        $sql = $this->stats__get_sql_base($post_type, $lang);
+        $counts = $wpdb->get_row("SELECT COUNT(DISTINCT p.ID) AS total,
+            COUNT(DISTINCT CASE WHEN m_title.meta_value <> '' THEN p.ID END) AS with_title,
+            COUNT(DISTINCT CASE WHEN m_desc.meta_value <> '' THEN p.ID END) AS with_description
+            FROM {$sql['from']}
+            LEFT JOIN {$wpdb->postmeta} m_title ON m_title.post_id = p.ID AND m_title.meta_key = 'wpuseo_post_title'
+            LEFT JOIN {$wpdb->postmeta} m_desc ON m_desc.post_id = p.ID AND m_desc.meta_key = 'wpuseo_post_description'
+            WHERE {$sql['where']}");
+        if (!$counts) {
+            return;
+        }
+        $total = intval($counts->total);
+        $percent = function ($value) use ($total) {
+            return $total ? round(100 * $value / $total) . '%' : '-';
+        };
+        $pillar_ids = $this->stats__get_pillar_ids($post_type, $lang);
+
+        echo '<h2>' . esc_html($post_type_object->label) . '</h2>';
+        echo '<p><a href="' . esc_url($this->adminpages->get_page_url('main')) . '">&larr; ' . esc_html(__('Back to the overview', 'wpuseo')) . '</a></p>';
+
+        if ($languages) {
+            echo '<form method="get" action="' . esc_url(admin_url('admin.php')) . '">';
+            echo '<input type="hidden" name="page" value="wpuseo-main" />';
+            echo '<input type="hidden" name="post_type" value="' . esc_attr($post_type) . '" />';
+            echo '<label for="wpuseo-stats-lang">' . esc_html(__('Language', 'wpuseo')) . '</label> ';
+            echo '<select id="wpuseo-stats-lang" name="lang" onchange="this.form.submit()">';
+            echo '<option value="">' . esc_html(__('All languages', 'wpuseo')) . '</option>';
+            foreach ($languages as $lang_id => $lang_name) {
+                echo '<option value="' . esc_attr($lang_id) . '" ' . selected($lang, $lang_id, false) . '>' . esc_html($lang_name) . '</option>';
+            }
+            echo '</select> <noscript><button class="button" type="submit">' . esc_html(__('Filter', 'wpuseo')) . '</button></noscript>';
+            echo '</form>';
+        }
+
+        $incomplete_url = add_query_arg(array_filter(array(
+            'post_type' => $post_type,
+            'wpuseo_incomplete' => 1,
+            'lang' => $lang
+        )), admin_url('edit.php'));
+
+        echo '<table class="widefat striped" style="max-width:40em;margin:1em 0">';
+        echo '<tbody>';
+        echo '<tr><th>' . esc_html(__('Published', 'wpuseo')) . '</th><td>' . $total . '</td></tr>';
+        echo '<tr><th>' . esc_html(__('SEO title filled', 'wpuseo')) . '</th><td>' . intval($counts->with_title) . ' (' . $percent($counts->with_title) . ')</td></tr>';
+        echo '<tr><th>' . esc_html(__('SEO description filled', 'wpuseo')) . '</th><td>' . intval($counts->with_description) . ' (' . $percent($counts->with_description) . ')</td></tr>';
+        echo '<tr><th>' . esc_html(__('Pillar pages', 'wpuseo')) . '</th><td>' . count($pillar_ids) . '</td></tr>';
+        echo '</tbody>';
+        echo '</table>';
+        echo '<p><a class="button" href="' . esc_url($incomplete_url) . '">' . esc_html(__('See contents with incomplete SEO', 'wpuseo')) . '</a></p>';
+
+        echo '<h3>' . esc_html(__('Pillar pages', 'wpuseo')) . '</h3>';
+        if (!$pillar_ids) {
+            echo '<div class="notice notice-warning inline"><p>' . esc_html(__('No pillar page has been chosen for this post type.', 'wpuseo')) . '</p></div>';
+            return;
+        }
+
+        echo '<ul id="wpuseo-stats-pillars">';
+        foreach ($pillar_ids as $pillar_id) {
+            echo '<li data-post-id="' . $pillar_id . '"><a href="' . esc_url(get_edit_post_link($pillar_id)) . '">' . esc_html(get_the_title($pillar_id)) . '</a> <strong class="wpuseo-stats-orphan" hidden>' . esc_html(__('No incoming internal link', 'wpuseo')) . '</strong></li>';
+        }
+        echo '</ul>';
+        echo '<p><button type="button" class="button" id="wpuseo-stats-orphans">' . esc_html(__('Find orphan pillar pages', 'wpuseo')) . '</button> <span id="wpuseo-stats-orphans-result"></span></p>';
+
+        $ajax = array(
+            'url' => admin_url('admin-ajax.php'),
+            'action' => 'wpuseo_orphan_pillars',
+            'nonce' => wp_create_nonce('wpuseo_orphan_pillars'),
+            'post_type' => $post_type,
+            'lang' => $lang,
+            'none' => __('Every pillar page has at least one incoming internal link.', 'wpuseo'),
+            'found' => __('Orphan pillar pages : %d', 'wpuseo'),
+            'error' => __('The search failed.', 'wpuseo')
+        );
+        ?><script>
+(function() {
+    var ajax = <?php echo wp_json_encode($ajax); ?>,
+        button = document.getElementById('wpuseo-stats-orphans'),
+        result = document.getElementById('wpuseo-stats-orphans-result');
+    button.addEventListener('click', function() {
+        var body = new FormData();
+        ['action', 'nonce', 'post_type', 'lang'].forEach(function(key) {
+            body.append(key, ajax[key]);
+        });
+        button.disabled = true;
+        fetch(ajax.url, {method: 'POST', credentials: 'same-origin', body: body}).then(function(response) {
+            return response.json();
+        }).then(function(response) {
+            if (!response.success) {
+                throw new Error();
+            }
+            document.querySelectorAll('#wpuseo-stats-pillars li').forEach(function(item) {
+                item.querySelector('.wpuseo-stats-orphan').hidden = response.data.indexOf(parseInt(item.getAttribute('data-post-id'), 10)) < 0;
+            });
+            result.textContent = response.data.length ? ajax.found.replace('%d', response.data.length) : ajax.none;
+        }).catch(function() {
+            result.textContent = ajax.error;
+        }).finally(function() {
+            button.disabled = false;
+        });
+    });
+}());
+</script><?php
+    }
+
+    /* Orphan pillar : no published content links to its path in post_content (ACF metas not searched yet) */
+    public function stats__ajax_orphan_pillars() {
+        check_ajax_referer('wpuseo_orphan_pillars', 'nonce');
+        if (!current_user_can($this->get_capability())) {
+            wp_send_json_error(null, 403);
+        }
+        $post_type = isset($_POST['post_type']) ? sanitize_key($_POST['post_type']) : '';
+        if (!in_array($post_type, $this->boxes_pt)) {
+            wp_send_json_error(null, 400);
+        }
+
+        global $wpdb;
+        $orphans = array();
+        foreach ($this->stats__get_pillar_ids($post_type, $this->stats__get_current_language()) as $pillar_id) {
+            /* ponytail: LIKE on the relative path, short paths may give false negatives (/contact matches /contact-us) */
+            $path = untrailingslashit(wp_make_link_relative(get_permalink($pillar_id)));
+            if (!$path) {
+                continue;
+            }
+            $has_link = $wpdb->get_var($wpdb->prepare("SELECT ID FROM {$wpdb->posts} WHERE post_status = 'publish' AND ID <> %d AND post_content LIKE %s LIMIT 1", $pillar_id, '%' . $wpdb->esc_like($path) . '%'));
+            if (!$has_link) {
+                $orphans[] = $pillar_id;
+            }
+        }
+        wp_send_json_success($orphans);
+    }
+
+    /* "Incomplete SEO" view on post type lists : published contents missing the SEO title or description */
+    private function stats__get_incomplete_query_vars() {
+        $meta_query = array('relation' => 'OR');
+        foreach (array('wpuseo_post_title', 'wpuseo_post_description') as $meta_key) {
+            $meta_query[] = array('key' => $meta_key, 'compare' => 'NOT EXISTS');
+            $meta_query[] = array('key' => $meta_key, 'value' => '');
+        }
+        return array(
+            'post_status' => 'publish',
+            'post__not_in' => $this->stats__get_excluded_ids(),
+            'meta_query' => $meta_query
+        );
+    }
+
+    public function stats__incomplete_view($views) {
+        if (!current_user_can($this->get_capability())) {
+            return $views;
+        }
+        /* ponytail: no count, avoids a meta_query on every list load. Exact numbers are on the stats page */
+        $post_type = get_current_screen()->post_type;
+        $is_current = !empty($_GET['wpuseo_incomplete']);
+        $url = add_query_arg(array('post_type' => $post_type, 'wpuseo_incomplete' => 1), admin_url('edit.php'));
+        $views['wpuseo_incomplete'] = '<a href="' . esc_url($url) . '"' . ($is_current ? ' class="current" aria-current="page"' : '') . '>' . esc_html(__('Incomplete SEO', 'wpuseo')) . '</a>';
+        return $views;
+    }
+
+    public function stats__incomplete_pre_get_posts($query) {
+        if (!is_admin() || !$query->is_main_query() || empty($_GET['wpuseo_incomplete']) || $GLOBALS['pagenow'] != 'edit.php') {
+            return;
+        }
+        if (!in_array($query->get('post_type'), $this->boxes_pt) || !current_user_can($this->get_capability())) {
+            return;
+        }
+        foreach ($this->stats__get_incomplete_query_vars() as $key => $value) {
+            $query->set($key, $value);
+        }
+    }
+
+    public function get_settings_sections() {
+        $boxes = array();
         $boxes['wpu_seo'] = array(
-            'name' => $this->__('Main'),
-            'tab' => 'wpu_seo'
+            'name' => __('Main', 'wpuseo')
         );
         $boxes['wpu_seo_home'] = array(
-            'name' => $this->__('Homepage'),
-            'tab' => 'wpu_seo'
+            'name' => __('Homepage', 'wpuseo')
         );
         $boxes['wpu_seo_bing'] = array(
-            'name' => 'Bing',
-            'tab' => 'wpu_seo'
+            'name' => 'Bing'
         );
         $boxes['wpu_seo_google'] = array(
-            'name' => 'Google',
-            'tab' => 'wpu_seo'
-        );
-        $boxes['wpu_seo_custom'] = array(
-            'name' => 'Custom',
-            'tab' => 'wpu_seo'
+            'name' => 'Google'
         );
         $boxes['wpu_seo_fake_files'] = array(
-            'name' => 'Fake files',
-            'tab' => 'wpu_seo'
-        );
-        $boxes['wpu_seo_robots'] = array(
-            'name' => 'Robots',
-            'tab' => 'wpu_seo'
+            'name' => 'Fake files'
         );
         $boxes['wpu_seo_facebook'] = array(
-            'name' => 'Open Graph',
-            'tab' => 'wpu_seo'
+            'name' => 'Open Graph'
         );
         $boxes['wpu_seo_twitter'] = array(
-            'name' => 'Twitter',
-            'tab' => 'wpu_seo'
+            'name' => 'Twitter'
         );
-        if ($this->cookie_notice_tracking_feature_flag) {
-            $boxes['wpu_seo_cookies'] = array(
-                'name' => 'Cookies',
-                'tab' => 'wpu_seo'
-            );
-        }
         foreach ($this->boxes_pt_with_archive as $post_type) {
             $post_type_details = get_post_type_object($post_type);
             if (!$post_type_details) {
                 continue;
             }
             $boxes['wpu_seo_pt__' . $post_type] = array(
-                'name' => 'Post-type : ' . $post_type_details->label,
-                'tab' => 'wpu_seo'
+                'name' => 'Post-type : ' . $post_type_details->label
             );
         }
 
         return $boxes;
     }
 
-    public function add_fields($options) {
+    public function get_settings() {
+        $options = array();
 
         // Various
         if ($this->active_wp_title) {
             $options['wpu_home_title_separator'] = array(
-                'label' => $this->__('Title separator'),
-                'box' => 'wpu_seo',
-                'help' => $this->__('Between site name and site description, or page name and site name')
+                'label' => __('Title separator', 'wpuseo'),
+                'section' => 'wpu_seo',
+                'help' => __('Between site name and site description, or page name and site name', 'wpuseo')
             );
             $options['wpu_title_order'] = array(
-                'label' => $this->__('Site name before page title'),
-                'box' => 'wpu_seo',
+                'label' => __('Site name before page title', 'wpuseo'),
+                'section' => 'wpu_seo',
                 'type' => 'select'
             );
         }
         if ($this->active_metas) {
             $options['wpu_meta_keywords_min_len'] = array(
-                'label' => $this->__('Meta keyword min length'),
-                'box' => 'wpu_seo',
+                'label' => __('Meta keyword min length', 'wpuseo'),
+                'section' => 'wpu_seo',
                 'type' => 'number'
             );
         }
         $options['wpu_meta_image_default'] = array(
-            'label' => $this->__('Default SEO Thumbnail'),
+            'label' => __('Default SEO Thumbnail', 'wpuseo'),
             'type' => 'media',
-            'box' => 'wpu_seo',
-            'help' => $this->__('If not filled, the current theme screenshot will be used')
+            'section' => 'wpu_seo',
+            'help' => __('If not filled, the current theme screenshot will be used', 'wpuseo')
         );
 
         // Home
         if ($this->active_wp_title) {
             $options['wpu_home_title_separator_hide_prefix'] = array(
-                'label' => $this->__('Hide title prefix'),
+                'label' => __('Hide title prefix', 'wpuseo'),
                 'type' => 'select',
-                'box' => 'wpu_seo_home'
+                'section' => 'wpu_seo_home'
             );
             $options['wpu_home_page_title'] = array(
-                'label' => $this->__('Page title'),
-                'box' => 'wpu_seo_home'
+                'label' => __('Page title', 'wpuseo'),
+                'section' => 'wpu_seo_home'
             );
         }
         if ($this->active_metas) {
             $options['wpu_home_meta_description'] = array(
-                'label' => $this->__('Meta description'),
+                'label' => __('Meta description', 'wpuseo'),
                 'type' => 'textarea',
-                'box' => 'wpu_seo_home'
+                'section' => 'wpu_seo_home'
             );
             $options['wpu_home_meta_keywords'] = array(
-                'label' => $this->__('Meta keywords'),
+                'label' => __('Meta keywords', 'wpuseo'),
                 'type' => 'textarea',
-                'box' => 'wpu_seo_home'
+                'section' => 'wpu_seo_home'
             );
         }
 
         // Bing
         if ($this->active_metas) {
             $options['wpu_bing_site_verification'] = array(
-                'label' => $this->__('Site verification ID'),
-                'box' => 'wpu_seo_bing',
-                'help' => $this->__('Use the content attribute of the validation meta tag') . ' (&lt;meta name="msvalidate.01" content="THECODE" /&gt;)'
-            );
-        }
-
-        // Custom
-        if ($this->cookie_notice_tracking_feature_flag) {
-            $options['wputh_custom_tracking_code'] = array(
-                'label' => $this->__('Custom JS Code'),
-                'box' => 'wpu_seo_custom',
-                'type' => 'textarea',
-                'help' => $this->__('Custom tracking code : Plugged to cookie notice if enabled. No HTML !')
+                'label' => __('Site verification ID', 'wpuseo'),
+                'section' => 'wpu_seo_bing',
+                'help' => __('Use the content attribute of the validation meta tag', 'wpuseo') . ' (&lt;meta name="msvalidate.01" content="THECODE" /&gt;)'
             );
         }
 
         // Fake files
         $home_path = function_exists('get_home_path') ? get_home_path() : ABSPATH;
         foreach ($this->fake_txt_files as $fake_file) {
-            $help = sprintf($this->__('Content of the %s file'), $fake_file . '.txt');
+            $help = sprintf(__('Content of the %s file', 'wpuseo'), $fake_file . '.txt');
             if ($fake_file != 'ads' && !get_option('blog_public')) {
-                $help .= '<br /><strong>' . esc_html($this->__('Currently hidden: search engines are discouraged from indexing this site (Settings > Reading).')) . '</strong>';
+                $help .= '<br /><strong>' . esc_html(__('Currently hidden: search engines are discouraged from indexing this site (Settings > Reading).', 'wpuseo')) . '</strong>';
             }
             /* An empty physical file is ignored : some hosts require it */
             $physical_file = $home_path . $fake_file . '.txt';
             if (file_exists($physical_file) && filesize($physical_file) > 0) {
-                $help .= '<br /><strong>' . esc_html(sprintf($this->__('A physical %s file exists and will be served instead.'), $fake_file . '.txt')) . '</strong>';
+                $help .= '<br /><strong>' . esc_html(sprintf(__('A physical %s file exists and will be served instead.', 'wpuseo'), $fake_file . '.txt')) . '</strong>';
             }
             $options['wpu_seo_' . $fake_file . '_txt_content'] = array(
-                'label' => sprintf($this->__('%s content'), ucfirst($fake_file) . '.txt'),
-                'box' => 'wpu_seo_fake_files',
+                'label' => sprintf(__('%s content', 'wpuseo'), ucfirst($fake_file) . '.txt'),
+                'section' => 'wpu_seo_fake_files',
                 'type' => 'textarea',
                 'autoload' => false,
                 'help' => $help
             );
         }
         $options['wpu_seo_llms_txt_auto'] = array(
-            'label' => $this->__('Generate llms.txt'),
-            'box' => 'wpu_seo_fake_files',
+            'label' => __('Generate llms.txt', 'wpuseo'),
+            'section' => 'wpu_seo_fake_files',
             'type' => 'select',
-            'help' => $this->__('Automatically generate the llms.txt file if its content is empty.')
+            'help' => __('Automatically generate the llms.txt file if its content is empty.', 'wpuseo')
         );
 
         // Google
         $options['wpu_google_site_verification'] = array(
-            'label' => $this->__('Site verification ID'),
-            'box' => 'wpu_seo_google',
-            'help' => $this->__('Use the content attribute of the validation meta tag') . ' (&lt;meta name="google-site-verification" content="THECODE" /&gt;)'
+            'label' => __('Site verification ID', 'wpuseo'),
+            'section' => 'wpu_seo_google',
+            'help' => __('Use the content attribute of the validation meta tag', 'wpuseo') . ' (&lt;meta name="google-site-verification" content="THECODE" /&gt;)'
         );
-
-        if ($this->cookie_notice_tracking_feature_flag) {
-            $options['wputh_ua_analytics'] = array(
-                'label' => $this->__('Google Analytics ID'),
-                'box' => 'wpu_seo_google'
-            );
-            $options['wputh_analytics_enableloggedin'] = array(
-                'label' => $this->__('Enable Analytics for logged-in users'),
-                'box' => 'wpu_seo_google',
-                'type' => 'select'
-            );
-            $options['wputh_analytics_enableanonymizeip'] = array(
-                'label' => $this->__('Enable anonymizeIp for Analytics'),
-                'box' => 'wpu_seo_google',
-                'type' => 'select'
-            );
-            $options['wputh_analytics_cookie_expires'] = array(
-                'label' => $this->__('Cookie expiration for Analytics (in sec)'),
-                'box' => 'wpu_seo_google',
-                'type' => 'number',
-                'help' => $this->__('If not filled, will use Google’s default value.')
-            );
-        }
 
         // Open Graph
         $options['wpu_seo_user_facebook_enable'] = array(
-            'label' => $this->__('Enable Open Graph metas'),
+            'label' => __('Enable Open Graph metas', 'wpuseo'),
             'type' => 'select',
-            'box' => 'wpu_seo_facebook'
+            'section' => 'wpu_seo_facebook'
         );
         $options['wputh_fb_domain'] = array(
-            'label' => $this->__('Site verification ID'),
-            'box' => 'wpu_seo_facebook',
-            'help' => $this->__('Use the content attribute of the validation meta tag') . ' (&lt;meta name="facebook-domain-verification" content="THECODE" /&gt;)'
+            'label' => __('Site verification ID', 'wpuseo'),
+            'section' => 'wpu_seo_facebook',
+            'help' => __('Use the content attribute of the validation meta tag', 'wpuseo') . ' (&lt;meta name="facebook-domain-verification" content="THECODE" /&gt;)'
         );
         $options['wputh_fb_admins'] = array(
-            'label' => $this->__('FB:Admins ID'),
-            'box' => 'wpu_seo_facebook'
+            'label' => __('FB:Admins ID', 'wpuseo'),
+            'section' => 'wpu_seo_facebook'
         );
         $options['wputh_fb_app'] = array(
-            'label' => $this->__('FB:App ID'),
-            'box' => 'wpu_seo_facebook'
+            'label' => __('FB:App ID', 'wpuseo'),
+            'section' => 'wpu_seo_facebook'
         );
-        if ($this->cookie_notice_tracking_feature_flag) {
-            $options['wputh_fb_pixel'] = array(
-                'label' => $this->__('FB:Pixel ID'),
-                'box' => 'wpu_seo_facebook'
-            );
-            $options['wputh_fbpixel_enableloggedin'] = array(
-                'label' => $this->__('Enable FB:Pixel for logged-in users'),
-                'box' => 'wpu_seo_facebook',
-                'type' => 'select'
-            );
-        }
         $options['wputh_fb_image'] = array(
-            'label' => $this->__('OG:Image'),
+            'label' => __('OG:Image', 'wpuseo'),
             'type' => 'media',
-            'box' => 'wpu_seo_facebook'
+            'section' => 'wpu_seo_facebook'
         );
         $options['wpu_homefb_page_title'] = array(
-            'label' => $this->__('OG:Title Home'),
-            'box' => 'wpu_seo_facebook'
+            'label' => __('OG:Title Home', 'wpuseo'),
+            'section' => 'wpu_seo_facebook'
         );
         $options['wpu_homefb_meta_description'] = array(
-            'label' => $this->__('OG:Description Home'),
+            'label' => __('OG:Description Home', 'wpuseo'),
             'type' => 'textarea',
-            'box' => 'wpu_seo_facebook'
+            'section' => 'wpu_seo_facebook'
         );
 
         // Twitter
         $options['wpu_seo_user_twitter_enable'] = array(
-            'label' => $this->__('Enable Twitter metas'),
+            'label' => __('Enable Twitter metas', 'wpuseo'),
             'type' => 'select',
-            'box' => 'wpu_seo_twitter'
+            'section' => 'wpu_seo_twitter'
         );
         $options['wpu_seo_user_twitter_site_username'] = array(
-            'label' => $this->__('Twitter site @username'),
-            'box' => 'wpu_seo_twitter'
+            'label' => __('Twitter site @username', 'wpuseo'),
+            'section' => 'wpu_seo_twitter'
         );
         $options['wpu_seo_user_twitter_account_id'] = array(
-            'label' => $this->__('Twitter ads ID'),
-            'box' => 'wpu_seo_twitter'
+            'label' => __('Twitter ads ID', 'wpuseo'),
+            'section' => 'wpu_seo_twitter'
         );
         $options['wputh_twitter_card'] = array(
-            'label' => $this->__('Twitter:Card format'),
+            'label' => __('Twitter:Card format', 'wpuseo'),
             'type' => 'select',
             'datas' => $this->twitter_cards,
-            'box' => 'wpu_seo_twitter'
+            'section' => 'wpu_seo_twitter'
         );
         $options['wputh_twitter_image'] = array(
-            'label' => $this->__('Twitter:Image'),
+            'label' => __('Twitter:Image', 'wpuseo'),
             'type' => 'media',
-            'box' => 'wpu_seo_twitter'
+            'section' => 'wpu_seo_twitter'
         );
         $options['wpu_hometwitter_page_title'] = array(
-            'label' => $this->__('Title Home'),
-            'box' => 'wpu_seo_twitter'
+            'label' => __('Title Home', 'wpuseo'),
+            'section' => 'wpu_seo_twitter'
         );
         $options['wpu_hometwitter_meta_description'] = array(
-            'label' => $this->__('Description Home'),
+            'label' => __('Description Home', 'wpuseo'),
             'type' => 'textarea',
-            'box' => 'wpu_seo_twitter'
+            'section' => 'wpu_seo_twitter'
         );
 
-        // Cookies
-        if ($this->cookie_notice_tracking_feature_flag) {
-            $options['wpu_seo_cookies__enable_notice'] = array(
-                'label' => $this->__('Enable Cookie Notice'),
-                'type' => 'select',
-                'box' => 'wpu_seo_cookies'
-            );
-            $options['wpu_seo_cookies__enable_tracking'] = array(
-                'label' => $this->__('Track before cookie check'),
-                'type' => 'select',
-                'box' => 'wpu_seo_cookies',
-                'help' => $this->__('For test purposes only : do not use in production !')
-            );
-            $options['wpu_seo_cookies__text'] = array(
-                'label' => $this->__('Banner text'),
-                'type' => 'textarea',
-                'lang' => true,
-                'box' => 'wpu_seo_cookies'
-            );
-            $options['wpu_seo_cookies__button_accept'] = array(
-                'label' => $this->__('"Accept" button text'),
-                'type' => 'text',
-                'lang' => true,
-                'box' => 'wpu_seo_cookies'
-            );
-            $options['wpu_seo_cookies__button_refuse'] = array(
-                'label' => $this->__('"Refuse" button text'),
-                'type' => 'text',
-                'lang' => true,
-                'box' => 'wpu_seo_cookies'
-            );
-            $options['wpu_seo_cookies__display_refuse'] = array(
-                'label' => $this->__('Display "refuse" button'),
-                'type' => 'select',
-                'box' => 'wpu_seo_cookies'
-            );
-            $options['wpu_seo_cookies__duration_choice'] = array(
-                'label' => $this->__('Duration of choice (in days)'),
-                'type' => 'number',
-                'default_value' => 30,
-                'box' => 'wpu_seo_cookies'
-            );
-            $options['wpu_seo_cookies__support_dnt'] = array(
-                'label' => $this->__('Support DoNotTrack'),
-                'type' => 'select',
-                'box' => 'wpu_seo_cookies'
-            );
-        }
-
         foreach ($this->boxes_pt_with_archive as $post_type) {
+            /* Same rule as get_settings_sections() : no section, no field */
+            if (!post_type_exists($post_type)) {
+                continue;
+            }
             if ($this->active_wp_title) {
                 /* Title */
                 $options['wpu_seo_pt__' . $post_type . '__page_title'] = array(
-                    'label' => $this->__('Page title'),
+                    'label' => __('Page title', 'wpuseo'),
                     'lang' => true,
-                    'box' => 'wpu_seo_pt__' . $post_type
+                    'section' => 'wpu_seo_pt__' . $post_type
                 );
             }
             if ($this->active_metas) {
                 /* Desc */
                 $options['wpu_seo_pt__' . $post_type . '__meta_description'] = array(
-                    'label' => $this->__('Meta description'),
+                    'label' => __('Meta description', 'wpuseo'),
                     'type' => 'textarea',
                     'lang' => true,
-                    'box' => 'wpu_seo_pt__' . $post_type
+                    'section' => 'wpu_seo_pt__' . $post_type
                 );
 
                 /* Twitter */
                 if ($this->enable_twitter_metas) {
-                    $options['wpu_seo_pt__' . $post_type . '_box_title_twitter'] = array(
-                        'box' => 'wpu_seo_pt__' . $post_type,
-                        'label' => $this->__('Twitter'),
-                        'type' => 'title'
-                    );
                     $options['wpu_seo_pt__' . $post_type . '_post_image_twitter'] = array(
-                        'box' => 'wpu_seo_pt__' . $post_type,
-                        'label' => $this->__('Image'),
+                        'section' => 'wpu_seo_pt__' . $post_type,
+                        'label' => __('Twitter', 'wpuseo') . ' : ' . __('Image', 'wpuseo'),
                         'type' => 'media',
                         'lang' => true
                     );
                     $options['wpu_seo_pt__' . $post_type . '_post_title_twitter'] = array(
-                        'box' => 'wpu_seo_pt__' . $post_type,
-                        'label' => $this->__('Page title'),
+                        'section' => 'wpu_seo_pt__' . $post_type,
+                        'label' => __('Twitter', 'wpuseo') . ' : ' . __('Page title', 'wpuseo'),
                         'lang' => true
                     );
                     $options['wpu_seo_pt__' . $post_type . '_post_description_twitter'] = array(
-                        'box' => 'wpu_seo_pt__' . $post_type,
-                        'label' => $this->__('Page description'),
+                        'section' => 'wpu_seo_pt__' . $post_type,
+                        'label' => __('Twitter', 'wpuseo') . ' : ' . __('Page description', 'wpuseo'),
                         'type' => 'textarea',
                         'lang' => true
                     );
                 }
                 /* Open Graph */
                 if ($this->enable_facebook_metas) {
-                    $options['wpu_seo_pt__' . $post_type . '_box_title_facebook'] = array(
-                        'box' => 'wpu_seo_pt__' . $post_type,
-                        'label' => $this->__('Open Graph'),
-                        'type' => 'title'
-                    );
                     $options['wpu_seo_pt__' . $post_type . '_post_image_facebook'] = array(
-                        'box' => 'wpu_seo_pt__' . $post_type,
-                        'label' => $this->__('Image'),
+                        'section' => 'wpu_seo_pt__' . $post_type,
+                        'label' => __('Open Graph', 'wpuseo') . ' : ' . __('Image', 'wpuseo'),
                         'type' => 'media',
                         'lang' => true
                     );
                     $options['wpu_seo_pt__' . $post_type . '_post_title_facebook'] = array(
-                        'box' => 'wpu_seo_pt__' . $post_type,
-                        'label' => $this->__('Page title'),
+                        'section' => 'wpu_seo_pt__' . $post_type,
+                        'label' => __('Open Graph', 'wpuseo') . ' : ' . __('Page title', 'wpuseo'),
                         'lang' => true
                     );
                     $options['wpu_seo_pt__' . $post_type . '_post_description_facebook'] = array(
-                        'box' => 'wpu_seo_pt__' . $post_type,
-                        'label' => $this->__('Page description'),
+                        'section' => 'wpu_seo_pt__' . $post_type,
+                        'label' => __('Open Graph', 'wpuseo') . ' : ' . __('Page description', 'wpuseo'),
                         'type' => 'textarea',
                         'lang' => true
                     );
@@ -1317,7 +1496,7 @@ class WPUSEO {
         if (!in_array($post_type, $this->boxes_pt_with_archive)) {
             return false;
         }
-        if (!current_user_can(apply_filters('wpuseo_archive_metas_capability', 'manage_options', $post_type))) {
+        if (!current_user_can(apply_filters('wpuseo_archive_metas_capability', $this->get_capability(), $post_type))) {
             return false;
         }
         return $post_type;
@@ -1325,27 +1504,23 @@ class WPUSEO {
 
     /* Option ids : one per displayed language, or a single unprefixed option */
     public function archive_metas__get_fields($post_type) {
-        global $WPUOptions;
 
         $base_fields = array();
         if ($this->active_wp_title) {
             $base_fields['wpu_seo_pt__' . $post_type . '__page_title'] = array(
-                'label' => $this->__('Page title'),
+                'label' => __('Page title', 'wpuseo'),
                 'type' => 'text'
             );
         }
         if ($this->active_metas) {
             $base_fields['wpu_seo_pt__' . $post_type . '__meta_description'] = array(
-                'label' => $this->__('Meta description'),
+                'label' => __('Meta description', 'wpuseo'),
                 'type' => 'textarea'
             );
         }
 
-        /* Languages are handled by WPU Options : same option naming scheme */
-        $languages = array();
-        if (is_object($WPUOptions)) {
-            $languages = $WPUOptions->get_languages();
-        }
+        /* Same option naming scheme as the settings page ({lang}___{id}) */
+        $languages = $this->settings_obj->get_languages();
 
         /* Language filter of the admin list : "all" means no filter */
         $current_language = false;
@@ -1403,7 +1578,7 @@ class WPUSEO {
         if (!isset($_GET['wpuseo_updated']) || !$this->archive_metas__current_post_type()) {
             return;
         }
-        echo '<div class="notice notice-success is-dismissible"><p>' . esc_html($this->__('Archive metas have been updated.')) . '</p></div>';
+        echo '<div class="notice notice-success is-dismissible"><p>' . esc_html(__('Archive metas have been updated.', 'wpuseo')) . '</p></div>';
     }
 
     public function archive_metas__display() {
@@ -1420,7 +1595,7 @@ class WPUSEO {
         $fallback_title = $post_type_object ? $post_type_object->label : $post_type;
 
         echo '<div class="wrap" id="wpuseo-archive-metas">';
-        echo '<h2>' . esc_html($this->__('SEO metas for this archive')) . '</h2>';
+        echo '<h2>' . esc_html(__('SEO metas for this archive', 'wpuseo')) . '</h2>';
         echo '<form action="" method="post">';
         wp_nonce_field('wpuseo_archive_metas_' . $post_type, 'wpuseo_archive_metas_nonce');
         echo '<table class="form-table"><tbody>';
@@ -1446,7 +1621,7 @@ class WPUSEO {
         echo '</tbody></table>';
         submit_button();
         echo '</form>';
-        echo '<p><a href="' . esc_url(admin_url('admin.php?page=wpuoptions-settings&tab=wpu_seo#box-wpu_seo_pt__' . $post_type)) . '">' . esc_html($this->__('Twitter &amp; Open Graph : advanced settings')) . '</a></p>';
+        echo '<p><a href="' . esc_url($this->get_settings_url()) . '">' . esc_html(__('Twitter &amp; Open Graph : advanced settings', 'wpuseo')) . '</a></p>';
         echo '</div>';
 
         /* Admin footer hook prints outside of #wpcontent : move the block back inside */
@@ -1538,7 +1713,14 @@ class WPUSEO {
         if (!is_admin() || !isset($_GET['tag_ID'], $_GET['taxonomy']) || !is_numeric($_GET['tag_ID'])) {
             return get_queried_object();
         }
-        return get_term($_GET['tag_ID'], $_GET['taxonomy']);
+        $term = get_term(intval($_GET['tag_ID']), sanitize_key($_GET['taxonomy']));
+        return $term instanceof WP_Term ? $term : null;
+    }
+
+    /* get_post_type() is false on an empty archive : read the queried post type instead */
+    public function get_archive_post_type() {
+        $post_type = get_query_var('post_type');
+        return is_array($post_type) ? reset($post_type) : $post_type;
     }
 
     /* ----------------------------------------------------------
@@ -1612,8 +1794,8 @@ class WPUSEO {
 
         $new_title = $this->get_displayed_title();
 
-        if (is_post_type_archive() && in_array(get_post_type(), $this->boxes_pt_with_archive)) {
-            $post_type = get_post_type();
+        if (is_post_type_archive() && in_array($this->get_archive_post_type(), $this->boxes_pt_with_archive)) {
+            $post_type = $this->get_archive_post_type();
             $wpuseo_post_title = $this->get_option_custom('wpu_seo_pt__' . $post_type . '__page_title');
             if (!empty($wpuseo_post_title)) {
                 $new_title = $wpuseo_post_title;
@@ -1653,22 +1835,22 @@ class WPUSEO {
 
     public function get_displayed_title($prefix = true) {
         global $post;
-        $displayed_title = $this->__('404 Error');
+        $displayed_title = __('404 Error', 'wpuseo');
         $queried_object = $this->get_queried_object();
         if (is_search()) {
-            $displayed_title = sprintf($this->__('Search results for "%s"'), get_search_query());
+            $displayed_title = sprintf(__('Search results for "%s"', 'wpuseo'), get_search_query());
         }
         if (is_archive()) {
-            $displayed_title = $this->__('Archive');
+            $displayed_title = __('Archive', 'wpuseo');
         }
         if (is_tax() || $this->is_admin_preview('term')) {
             $displayed_title = $queried_object->name;
         }
         if (is_tag() || $this->is_admin_preview('term')) {
-            $displayed_title = ($prefix ? $this->__('Tag:') . ' ' : '') . $queried_object->name;
+            $displayed_title = ($prefix ? __('Tag:', 'wpuseo') . ' ' : '') . $queried_object->name;
         }
         if (is_category() || $this->is_admin_preview('term')) {
-            $displayed_title = ($prefix ? $this->__('Category:') . ' ' : '') . $queried_object->name;
+            $displayed_title = ($prefix ? __('Category:', 'wpuseo') . ' ' : '') . $queried_object->name;
         }
         if (is_post_type_archive()) {
             $displayed_title = post_type_archive_title('', false);
@@ -1677,16 +1859,16 @@ class WPUSEO {
             global $author;
             $author_name = get_query_var('author_name');
             $curauth = !empty($author_name) ? get_user_by('slug', $author_name) : get_userdata(intval($author));
-            $displayed_title = $this->__('Author:') . ' ' . esc_html($curauth->display_name);
+            $displayed_title = __('Author:', 'wpuseo') . ' ' . esc_html($curauth->display_name);
         }
         if (is_year()) {
-            $displayed_title = ($prefix ? $this->__('Year:') . ' ' : '') . get_the_time($this->__('Y'));
+            $displayed_title = ($prefix ? __('Year:', 'wpuseo') . ' ' : '') . get_the_time(__('Y', 'wpuseo'));
         }
         if (is_month()) {
-            $displayed_title = ($prefix ? $this->__('Month:') . ' ' : '') . get_the_time($this->__('F Y'));
+            $displayed_title = ($prefix ? __('Month:', 'wpuseo') . ' ' : '') . get_the_time(__('F Y', 'wpuseo'));
         }
         if (is_day()) {
-            $displayed_title = ($prefix ? $this->__('Day:') . ' ' : '') . get_the_time($this->__('F j, Y'));
+            $displayed_title = ($prefix ? __('Day:', 'wpuseo') . ' ' : '') . get_the_time(__('F j, Y', 'wpuseo'));
         }
         if (is_singular() || $this->is_admin_preview()) {
             $displayed_title = get_the_title();
@@ -1699,7 +1881,7 @@ class WPUSEO {
             }
         }
         if (is_404()) {
-            $displayed_title = $this->__('404 Error');
+            $displayed_title = __('404 Error', 'wpuseo');
         }
         return apply_filters('wpuseo_displayed_title', $displayed_title);
     }
@@ -1732,15 +1914,6 @@ class WPUSEO {
         if ($current_theme && $current_theme->get_screenshot()) {
             $screenshot = $current_theme->get_screenshot();
         }
-        if (!$screenshot) {
-            $themes = wp_get_themes();
-            foreach ($themes as $theme) {
-                if ($current_theme->get_screenshot()) {
-                    $screenshot = $theme->get_screenshot();
-                    break;
-                }
-            }
-        }
 
         $og_image = false;
         $og_image_id = false;
@@ -1753,8 +1926,10 @@ class WPUSEO {
         $default_image_id = get_option('wpu_meta_image_default');
         if ($default_image_id && is_numeric($default_image_id)) {
             $default_image_src = wp_get_attachment_image_src($default_image_id, $this->thumbnail_size, true);
-            $og_image = $default_image_src[0];
-            $og_image_id = $default_image_id;
+            if ($default_image_src) {
+                $og_image = $default_image_src[0];
+                $og_image_id = $default_image_id;
+            }
         }
 
         // Default Facebook og:image
@@ -1828,9 +2003,9 @@ class WPUSEO {
             );
         }
 
-        if (is_post_type_archive() && in_array(get_post_type(), $this->boxes_pt_with_archive)) {
+        if (is_post_type_archive() && in_array($this->get_archive_post_type(), $this->boxes_pt_with_archive)) {
             /* Default values */
-            $post_type = get_post_type();
+            $post_type = $this->get_archive_post_type();
             $post_type_obj = get_post_type_object($post_type);
             $post_type_label = $post_type_obj->label;
             $title = $this->get_option_custom('wpu_seo_pt__' . $post_type . '__page_title');
@@ -1914,8 +2089,9 @@ class WPUSEO {
 
         }
 
-        if (is_category() || is_tax() || is_tag() || $this->is_admin_preview('term')) {
-            $queried_object = $this->get_queried_object();
+        $queried_term = $this->get_queried_object();
+        if ((is_category() || is_tax() || is_tag() || $this->is_admin_preview('term')) && $queried_term instanceof WP_Term) {
+            $queried_object = $queried_term;
             $description = $queried_object->description;
             $taxo_meta_title = $this->get_taxo_meta('title');
             if (empty($taxo_meta_title)) {
@@ -2029,7 +2205,7 @@ class WPUSEO {
                 /* Title */
                 $twitter_title = $this->get_post_meta_custom($post_id, 'wpuseo_post_title_twitter', 1);
                 if (empty($twitter_title)) {
-                    $twitter_title = get_the_title();
+                    $twitter_title = get_the_title($post_id);
                 }
                 $metas['twitter_title'] = array(
                     'name' => 'twitter:title',
@@ -2128,10 +2304,10 @@ class WPUSEO {
                     'content' => get_woocommerce_currency()
                 );
                 $_product = wc_get_product($post_infos->ID);
-                if (is_object($_product)) {
+                if (is_object($_product) && $_product->get_price() !== '') {
                     $metas['product_price_amount'] = array(
                         'property' => 'product:price:amount',
-                        'content' => $post_id
+                        'content' => $_product->get_price()
                     );
                 }
             }
@@ -2283,7 +2459,7 @@ class WPUSEO {
 
             // Metas JSON
             $metas_json["@type"] = "WebSite";
-            $metas_json["url"] = site_url();
+            $metas_json["url"] = home_url('/');
             $metas_json["name"] = get_bloginfo('name');
 
         }
@@ -2345,9 +2521,9 @@ class WPUSEO {
                 "author" => get_the_author_meta('display_name', $queried_object->post_author),
                 "datePublished" => get_the_time('Y-m-d', $queried_object->ID),
                 "dateModified" => get_the_modified_time('Y-m-d', $queried_object->ID),
-                "mainEntityOfPage" => get_permalink(),
-                "url" => get_permalink(),
-                "headline" => get_the_title()
+                "mainEntityOfPage" => get_permalink($queried_object->ID),
+                "url" => get_permalink($queried_object->ID),
+                "headline" => get_the_title($queried_object->ID)
             );
 
             $metas_keywords = '';
@@ -2403,7 +2579,7 @@ class WPUSEO {
         $metas_json['publisher'] = array(
             "@type" => "Organization",
             "name" => get_bloginfo('name'),
-            "url" => site_url()
+            "url" => home_url('/')
         );
 
         if (has_header_image()) {
@@ -2428,7 +2604,7 @@ class WPUSEO {
 
         $metas_json = apply_filters('wpuseo_metas_json_before_display', $metas_json, $metas);
 
-        return '<script type="application/ld+json">' . str_replace('\/', '/', json_encode($metas_json)) . '</script>';
+        return '<script type="application/ld+json">' . wp_json_encode($metas_json, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) . '</script>';
     }
 
     /* ----------------------------------------------------------
@@ -2469,376 +2645,71 @@ class WPUSEO {
     }
 
     /* ----------------------------------------------------------
-      Cookies
+      Removed tracking features (3.0.0)
     ---------------------------------------------------------- */
 
-    public function cookie_notice_flag_deprecated_alert() {
-        if (!$this->cookie_notice_tracking_feature_flag) {
-            return;
+    /* Values left in the database by the cookie notice and tracking codes removed in 3.0.0 */
+    private function removed_tracking__get_values() {
+        global $wpdb;
+
+        /* Cheap autoloaded checks first : the query only runs while a main feature is still filled */
+        $is_filled = false;
+        foreach (array('wpu_seo_cookies__enable_notice', 'wputh_ua_analytics', 'wputh_fb_pixel', 'wputh_custom_tracking_code') as $option_id) {
+            if (get_option($option_id)) {
+                $is_filled = true;
+                break;
+            }
+        }
+        if (!$is_filled) {
+            return array();
         }
 
-        $replace_by = __('a certified GDPR plugin', 'wpuseo');
+        /* Translated cookie texts are stored as {lang}___wpu_seo_cookies__* */
+        $placeholders = implode(',', array_fill(0, count($this->removed_tracking_options), '%s'));
+        $args = $this->removed_tracking_options;
+        $args[] = '%' . $wpdb->esc_like('___wpu_seo_cookies__') . '%';
+        $rows = $wpdb->get_results($wpdb->prepare("SELECT option_name, option_value FROM {$wpdb->options} WHERE option_name IN ($placeholders) OR option_name LIKE %s", $args));
 
-        if (
-            get_option('wpu_seo_cookies__enable_notice') == 1
-            || get_option('wputh_ua_analytics')
-            || get_option('wputh_fb_pixel')
-            || get_option('wputh_custom_tracking_code')
-        ) {
-            _deprecated_function('WPUSEO - Cookie Notice', '2.22.0', $replace_by);
-            error_log('The “WPUSEO - Cookie Notice” feature, the Google Analytics, FB Pixel codes and custom JS code will be totally removed in a future version.');
+        $values = array();
+        foreach ($rows as $row) {
+            if ($row->option_value !== '') {
+                $values[$row->option_name] = $row->option_value;
+            }
         }
-
-        if (get_option('wputh_ua_analytics')) {
-            _deprecated_function('wputh_ua_analytics', '2.22.0', $replace_by);
-        }
-        if (get_option('wputh_fb_pixel')) {
-            _deprecated_function('wputh_fb_pixel', '2.22.0', $replace_by);
-        }
-        if (get_option('wputh_custom_tracking_code')) {
-            _deprecated_function('wputh_custom_tracking_code', '2.22.0', $replace_by);
-        }
+        return $values;
     }
 
-    public function wp_head_cookie_helper() {
-        if (!$this->cookie_notice_tracking_feature_flag) {
+    public function removed_tracking__notice() {
+        if (!current_user_can('manage_options')) {
             return;
         }
-        $fb_pixel = $this->get_pixel_id();
-        $ua_analytics = $this->get_analytics_id();
-        $custom_tracking = $this->get_custom_tracking_code();
-        if (!$fb_pixel && !$ua_analytics && !$custom_tracking) {
+        $values = $this->removed_tracking__get_values();
+        if (!$values) {
             return;
         }
-        $wpu_seo_cookies__enable_notice = (get_option('wpu_seo_cookies__enable_notice') == 1);
-        if (!$wpu_seo_cookies__enable_notice) {
-            echo '<script>window.addEventListener("DOMContentLoaded",function(){';
-            echo 'if(typeof(jQuery)=="function"){jQuery("body").trigger("wpuseo-cookie-notice-not-needed");}';
-            echo '});</script>';
-            return;
+        $delete_url = wp_nonce_url(admin_url('admin-post.php?action=wpuseo_removed_tracking_delete'), 'wpuseo_removed_tracking_delete');
+
+        echo '<div class="notice notice-warning">';
+        echo '<p><strong>WPU SEO</strong> : ' . esc_html(__('The cookie notice and the tracking codes (Google Analytics, Facebook Pixel, custom JS code) were removed in version 3.0.0. These settings are no longer used : move them to a dedicated plugin if you still need them.', 'wpuseo')) . '</p>';
+        echo '<ul>';
+        foreach ($values as $option_id => $value) {
+            echo '<li><code>' . esc_html($option_id) . '</code> : <code>' . esc_html($value) . '</code></li>';
         }
-
-        $wpuseo_cookies_name = site_url();
-        $wpuseo_cookies_name = str_replace(array('http://', 'https://'), '', $wpuseo_cookies_name);
-        $wpuseo_cookies_name = 'wpuseo_cookies_' . sanitize_title($wpuseo_cookies_name);
-
-        /* Thanks to https://gist.github.com/wpsmith/6cf23551dd140fb72ae7 */
-
-        echo '<script data-cfasync="false">';
-        echo 'window.wpuseo_cookies_name="' . $wpuseo_cookies_name . '";';
-        echo 'function wpuseo_getcookie(name){';
-        echo 'var value="; "+document.cookie;';
-        echo 'var parts=value.split("; "+name+"=");';
-        echo 'if(parts.length==2)return parts.pop().split(";").shift();';
-        echo '}</script>';
-    }
-
-    /* Scripts
-    -------------------------- */
-
-    public function wp_enqueue_scripts() {
-        if (!$this->cookie_notice_tracking_feature_flag) {
-            return;
-        }
-        $wpu_seo_cookies__enable_notice = (get_option('wpu_seo_cookies__enable_notice') == 1);
-        if ($wpu_seo_cookies__enable_notice) {
-            wp_enqueue_style('wpuseo_cookies_style', plugins_url('assets/cookies.css', __FILE__), array(), $this->plugin_version);
-            wp_enqueue_script('wpuseo_cookies_script', plugins_url('assets/cookies.js', __FILE__), array('jquery'), $this->plugin_version, false);
-            wp_localize_script('wpuseo_cookies_script', 'wpuseo_obj', array(
-                'duration_choice' => get_option('wpu_seo_cookies__duration_choice')
-            ));
-        }
-    }
-
-    public function rocket_excluded_inline_js_content($inline_js) {
-        $inline_js[] = 'wpuseo_getcookie';
-        return $inline_js;
-    }
-
-    /* Footer
-    -------------------------- */
-
-    public function wp_footer() {
-        if (!$this->cookie_notice_tracking_feature_flag) {
-            return;
-        }
-        $wpu_seo_cookies__enable_notice = (get_option('wpu_seo_cookies__enable_notice') == 1);
-        if ($wpu_seo_cookies__enable_notice) {
-            $this->display__cookie_notice();
-        }
-    }
-
-    public function display__cookie_notice() {
-        $cookie_text = $this->__('This website uses cookies to ensure you get the best experience on our website.');
-        $opt_cookie_text = $this->get_option_custom('wpu_seo_cookies__text');
-        if ($opt_cookie_text) {
-            $cookie_text = $opt_cookie_text;
-        }
-
-        $cookie_button_accept = $this->__('Accept');
-        $opt_cookie_button_accept = $this->get_option_custom('wpu_seo_cookies__button_accept');
-        if ($opt_cookie_button_accept) {
-            $cookie_button_accept = esc_html($opt_cookie_button_accept);
-        }
-
-        $cookie_button_refuse = $this->__('Refuse');
-        $opt_cookie_button_refuse = $this->get_option_custom('wpu_seo_cookies__button_refuse');
-        if ($opt_cookie_button_accept) {
-            $cookie_button_refuse = esc_html($opt_cookie_button_refuse);
-        }
-
-        /* Hide refuse button */
-        $cookie_button_refuse_visible = true;
-        $opt_cookie_button_refuse_visible = $this->get_option_custom('wpu_seo_cookies__display_refuse');
-        if (!$opt_cookie_button_refuse_visible) {
-            $cookie_button_refuse_visible = false;
-        }
-
-        $cookie_content = wpautop($cookie_text);
-
-        $add_wrapper_buttons = apply_filters('wpuseo__display_cookie_notice__add_wrapper', false);
-
-        if ($add_wrapper_buttons) {
-            $cookie_content .= '<div class="cookie-actions">';
-        }
-        $cookie_content .= ' <a href="#" data-cookie-action="1" class="accept"><span>' . $cookie_button_accept . '</span></a>';
-        if ($cookie_button_refuse_visible) {
-            $cookie_content .= ' <a href="#" data-cookie-action="-1" class="refuse"><span>' . $cookie_button_refuse . '</span></a>';
-        }
-        if ($add_wrapper_buttons) {
-            $cookie_content .= '</div>';
-        }
-        $wrapper_classname = 'cookie-notice__wrapper ' . apply_filters('wpuseo__display_cookie_notice__wrapper_extra_classname', '');
-        $cookie_content = apply_filters('wpuseo__display_cookie_notice__cookie_content', $cookie_content);
-
-        /* Content */
-        echo '<div class="cookie-notice" data-nosnippet>';
-        echo '<div class="cookie-notice__overlay"></div>';
-        echo '<div class="' . esc_attr(trim($wrapper_classname)) . '">';
-        echo '<a href="#" class="close" data-cookie-action="-1" title="' . esc_attr($cookie_button_refuse) . '"><span>&times;</span></a>';
-        /* Content */
-        echo '<div class="cookie-notice__inner">';
-        echo $cookie_content;
-        echo '</div>';
-        echo '</div>';
+        echo '</ul>';
+        echo '<p><a class="button" href="' . esc_url($delete_url) . '">' . esc_html(__('I have moved these settings, delete them', 'wpuseo')) . '</a></p>';
         echo '</div>';
     }
 
-    /* ----------------------------------------------------------
-      Custom tracking
-    ---------------------------------------------------------- */
-
-    public function display_custom_tracking() {
-        if (!$this->cookie_notice_tracking_feature_flag) {
-            return;
+    public function removed_tracking__delete() {
+        if (!current_user_can('manage_options')) {
+            wp_die(esc_html(__('You are not allowed to do this.', 'wpuseo')), 403);
         }
-        $hook_ajaxready = apply_filters('wpuseo_ajaxready_hook', 'vanilla-pjax-ready');
-        $cookie_notice = get_option('wpu_seo_cookies__enable_notice');
-
-        $code = $this->get_custom_tracking_code();
-        if (!$code) {
-            return;
+        check_admin_referer('wpuseo_removed_tracking_delete');
+        foreach (array_keys($this->removed_tracking__get_values()) as $option_id) {
+            delete_option($option_id);
         }
-
-        $custom_code = '';
-        $custom_code .= '<script>function wpuseo_init_custom_tracking(){';
-        $custom_code .= $this->get_js_conditions_tracking();
-        $custom_code .= '(function(){';
-        $custom_code .= 'function _trigger(){jQuery("body").trigger("wpuseo-cookie-notice-accepted");}';
-        $custom_code .= 'if(document.readyState==="complete"||document.readyState==="loaded"){_trigger();}';
-        $custom_code .= 'else{window.addEventListener("DOMContentLoaded",_trigger);}';
-        $custom_code .= '}());';
-        $custom_code .= $code;
-        $custom_code .= '};wpuseo_init_custom_tracking();</script>';
-
-        echo apply_filters('wpuseo__display_custom_tracking', $custom_code);
-
-    }
-
-    public function get_custom_tracking_code() {
-        $code = get_option('wputh_custom_tracking_code');
-        $code = apply_filters('wpuseo_wputh_custom_tracking_code', $code);
-        $code = wp_strip_all_tags($code);
-        if (!$code) {
-            return;
-        }
-        return $code;
-    }
-
-    /* ----------------------------------------------------------
-      Google Analytics
-    ---------------------------------------------------------- */
-
-    public function display_google_analytics_code() {
-        if (!$this->cookie_notice_tracking_feature_flag) {
-            return;
-        }
-        $ua_analytics = $this->get_analytics_id();
-        if (!$ua_analytics) {
-            return;
-        }
-
-        $base_ua_analytics = strtolower($ua_analytics);
-
-        $ga_type = substr($base_ua_analytics, 0, 2) == 'g-' ? 'ga4' : 'ga3';
-
-        // Tracked logged in users
-        $analytics_enableloggedin = (get_option('wputh_analytics_enableloggedin') == '1');
-        if (is_user_logged_in() && !$analytics_enableloggedin) {
-            return;
-        }
-        $hook_ajaxready = apply_filters('wpuseo_ajaxready_hook', 'vanilla-pjax-ready');
-        $enableanonymizeip = (get_option('wputh_analytics_enableanonymizeip') == '1');
-        $analyticsCookieExpires = (get_option('wputh_analytics_cookie_expires'));
-        if ($analyticsCookieExpires) {
-            $analyticsCookieExpires = intval($analyticsCookieExpires, 10);
-        }
-
-        $analytics_code = '';
-        $cookie_notice = get_option('wpu_seo_cookies__enable_notice');
-
-        if ($cookie_notice != '1') {
-            $analytics_code .= '<link rel="dns-prefetch" href="//www.google-analytics.com">';
-        }
-
-        $analytics_code .= '<script type="text/javascript">';
-        $analytics_code .= "function wpuseo_init_analytics(){";
-        $analytics_code .= apply_filters('wpuseo__display_google_analytics_code__before', '');
-
-        /* Cookie notice */
-        $analytics_code .= $this->get_js_conditions_tracking();
-
-        if ($ga_type == 'ga4') {
-            $analytics_code .= 'var gtag4 = document.createElement("script");';
-            $analytics_code .= 'gtag4.type = "text/javascript";';
-            $analytics_code .= 'gtag4.setAttribute("async", "true");';
-            $analytics_code .= 'gtag4.setAttribute("src", "https://www.googletagmanager.com/gtag/js?id=' . $ua_analytics . '");';
-            $analytics_code .= 'document.documentElement.firstChild.appendChild(gtag4);';
-            $analytics_code .= "window.dataLayer = window.dataLayer || [];";
-            $analytics_code .= "function gtag(){dataLayer.push(arguments);}";
-            $analytics_code .= "gtag('js', new Date());";
-            $analytics_code .= "gtag('config', '" . $ua_analytics . "');";
-
-        } else {
-            /* Calls GA */
-            $analytics_code .= "(function(i,s,o,g,r,a,m){i['GoogleAnalyticsObject']=r;i[r]=i[r]||function(){(i[r].q=i[r].q||[]).push(arguments)},i[r].l=1*new Date();a=s.createElement(o),m=s.getElementsByTagName(o)[0];a.async=1;a.src=g;m.parentNode.insertBefore(a,m)})(window,document,'script','https://www.google-analytics.com/analytics.js','ga');";
-            $analytics_code .= "if (typeof(ga) == 'function') {";
-            $analytics_code .= "\nga('create','" . $ua_analytics . "','auto');";
-            if (is_user_logged_in() && apply_filters('wpuseo_analytics_track_user_id', true)) {
-                $user = wp_get_current_user();
-                if (is_object($user)) {
-                    $analytics_code .= "\nga('set','userId','" . $user->ID . "');";
-                }
-            }
-            if ($enableanonymizeip) {
-                $analytics_code .= "\nga('set', 'anonymizeIp', true);";
-            }
-            if ($analyticsCookieExpires) {
-                $analytics_code .= "\nga('set', 'cookie_expires', " . $analyticsCookieExpires . ");";
-            }
-            $analytics_code .= "\nga('set','dimension1','visitorloggedin-" . (is_user_logged_in() ? '1' : '0') . "');";
-            $analytics_code .= "\nga('send','pageview');";
-            $analytics_code .= "\n}\n";
-        }
-
-        $analytics_code .= apply_filters('wpuseo__display_google_analytics_code__after', '');
-        $analytics_code .= "} wpuseo_init_analytics();";
-        /* End of calls */
-
-        if (!empty($hook_ajaxready)) {
-            $analytics_code .= "function wpuseo_callback_ajaxready(){ga('set','page',window.location.pathname);ga('send','pageview');}";
-            $analytics_code .= "if (typeof(jQuery) == 'undefined') {window.addEventListener('" . esc_attr($hook_ajaxready) . "',wpuseo_callback_ajaxready,1);}";
-            $analytics_code .= "else {jQuery(window).on('" . esc_attr($hook_ajaxready) . "',wpuseo_callback_ajaxready);}";
-        }
-        $analytics_code .= '</script>';
-
-        echo apply_filters('wpuseo__display_google_analytics_code', $analytics_code);
-    }
-
-    public function get_analytics_id() {
-        $ua_analytics = get_option('wputh_ua_analytics');
-
-        // Invalid ID
-        if ($ua_analytics === false || empty($ua_analytics) || in_array($ua_analytics, array(
-            'UA-XXXXX-X'
-        ))) {
-            return false;
-        }
-
-        return $ua_analytics;
-    }
-
-    /* ----------------------------------------------------------
-      Facebook Pixel code
-    ---------------------------------------------------------- */
-
-    public function get_pixel_id() {
-        $fb_pixel = get_option('wputh_fb_pixel');
-
-        // Invalid ID
-        if (empty($fb_pixel)) {
-            return false;
-        }
-        // Tracked logged in users
-        $fbpixel_enableloggedin = (get_option('wputh_fbpixel_enableloggedin') == '1');
-        if (is_user_logged_in() && !$fbpixel_enableloggedin) {
-            return false;
-        }
-
-        return $fb_pixel;
-    }
-
-    public function display_facebook_pixel_code() {
-        if (!$this->cookie_notice_tracking_feature_flag) {
-            return;
-        }
-        $fb_pixel = $this->get_pixel_id();
-        if (!$fb_pixel) {
-            return false;
-        }
-
-        $pixel_code = '';
-        $cookie_notice = get_option('wpu_seo_cookies__enable_notice');
-
-        if ($cookie_notice != '1') {
-            $pixel_code .= '<link rel="dns-prefetch" href="//connect.facebook.net">';
-        }
-
-        $pixel_code .= '<script>';
-        $pixel_code .= "function wpuseo_init_fbpixel(){";
-        $pixel_code .= apply_filters('wpuseo__display_facebook_pixel_code__before', '');
-        $pixel_code .= $this->get_js_conditions_tracking();
-        $pixel_code .= '!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?
-n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;
-n.push=n;n.loaded=!0;n.version=\'2.0\';n.queue=[];t=b.createElement(e);t.async=!0;
-t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,
-document,\'script\',\'https://connect.facebook.net/en_US/fbevents.js\');';
-        $pixel_code .= "fbq('init', '" . $fb_pixel . "');";
-        $pixel_code .= "fbq('track', 'PageView');";
-        $pixel_code .= apply_filters('wpuseo__display_facebook_pixel_code__after', '');
-        $pixel_code .= '} wpuseo_init_fbpixel();';
-        $pixel_code .= '</script>';
-
-        echo apply_filters('wpuseo__display_facebook_pixel_code', $pixel_code);
-
-    }
-
-    public function display_facebook_pixel_code__thankyou($order_id) {
-        if (!$this->cookie_notice_tracking_feature_flag) {
-            return;
-        }
-        $fb_pixel = $this->get_pixel_id();
-        if (!$fb_pixel) {
-            return false;
-        }
-
-        $order = wc_get_order($order_id);
-
-        echo "<script>";
-        echo "if(typeof fbq == 'function'){";
-        echo "fbq('track', 'Purchase', {value: '" . $order->get_total() . "',currency: '" . $order->get_currency() . "'});";
-        echo "}";
-        echo "</script>";
+        wp_safe_redirect(wp_get_referer() ?: admin_url());
+        die;
     }
 
     /* ----------------------------------------------------------
@@ -2848,8 +2719,9 @@ document,\'script\',\'https://connect.facebook.net/en_US/fbevents.js\');';
     public function get_post_keywords($id) {
         global $post;
 
-        $wpu_meta_keywords_min_len = get_option('wpu_meta_keywords_min_len');
-        if (!is_numeric($wpu_meta_keywords_min_len)) {
+        /* Empty number fields are saved as 0 */
+        $wpu_meta_keywords_min_len = intval(get_option('wpu_meta_keywords_min_len'));
+        if ($wpu_meta_keywords_min_len < 1) {
             $wpu_meta_keywords_min_len = 3;
         }
 
@@ -2858,7 +2730,7 @@ document,\'script\',\'https://connect.facebook.net/en_US/fbevents.js\');';
 
         $title = explode(' ', mb_strtolower(get_the_title($id)));
         foreach ($title as $word) {
-            if (strlen($word) >= $wpu_meta_keywords_min_len) {
+            if (mb_strlen($word) >= $wpu_meta_keywords_min_len) {
                 $keywords_raw = $this->check_keywords_value(sanitize_title($word), $word, $keywords_raw);
             }
         }
@@ -2903,36 +2775,7 @@ document,\'script\',\'https://connect.facebook.net/en_US/fbevents.js\');';
     }
 
     public function order_keywords_values($a, $b) {
-        if ($a[0] == $b[0]) {
-            return 0;
-        }
-        return ($a[0] < $b[0]) ? -1 : 1;
-    }
-
-    /* ----------------------------------------------------------
-      Get common JS tracking conditions
-    ---------------------------------------------------------- */
-
-    public function get_js_conditions_tracking() {
-
-        $cookie_notice = get_option('wpu_seo_cookies__enable_notice');
-        $enable_tracking = get_option('wpu_seo_cookies__enable_tracking');
-        $support_dnt = get_option('wpu_seo_cookies__support_dnt');
-
-        $js = '';
-
-        /* DNT */
-        if ($support_dnt == '1') {
-            $js .= 'if(navigator.doNotTrack==1){console.log("DNT is enabled");return;}';
-        }
-
-        /* Cookie notice */
-        if ($cookie_notice == '1' && $enable_tracking != '1') {
-            $js .= 'if(wpuseo_getcookie(window.wpuseo_cookies_name) != "1"){return;};';
-        }
-
-        return $js;
-
+        return $b[0] <=> $a[0];
     }
 
     /* ----------------------------------------------------------
@@ -2956,13 +2799,13 @@ document,\'script\',\'https://connect.facebook.net/en_US/fbevents.js\');';
         if ($boxid == 'wpuseo_box') {
             if ($this->active_wp_title) {
                 $data[] = array(
-                    'th' => $this->__('Title tag content'),
+                    'th' => __('Title tag content', 'wpuseo'),
                     'td' => '<pre>' . $this->wp_title('') . '</pre>'
                 );
             }
             if (isset($metas['metas']['description']['content'])) {
                 $data[] = array(
-                    'th' => $this->__('Meta description content'),
+                    'th' => __('Meta description content', 'wpuseo'),
                     'td' => '<pre>' . $metas['metas']['description']['content'] . '</pre>'
                 );
             }
@@ -2970,19 +2813,19 @@ document,\'script\',\'https://connect.facebook.net/en_US/fbevents.js\');';
         if ($boxid == 'wpuseo_box_twitter') {
             if (isset($metas['metas']['twitter_title']['content'])) {
                 $data[] = array(
-                    'th' => $this->__('Twitter Title'),
+                    'th' => __('Twitter Title', 'wpuseo'),
                     'td' => '<pre>' . $metas['metas']['twitter_title']['content'] . '</pre>'
                 );
             }
             if (isset($metas['metas']['twitter_description']['content'])) {
                 $data[] = array(
-                    'th' => $this->__('Twitter Description'),
+                    'th' => __('Twitter Description', 'wpuseo'),
                     'td' => '<pre>' . $metas['metas']['twitter_description']['content'] . '</pre>'
                 );
             }
             if (isset($metas['metas']['twitter_image']['content'])) {
                 $data[] = array(
-                    'th' => $this->__('Twitter Image'),
+                    'th' => __('Twitter Image', 'wpuseo'),
                     'td' => '<img src="' . $metas['metas']['twitter_image']['content'] . '" style="width:96px;height:54px;object-fit:cover;background-color:#ccc;" loading="lazy" alt="" />'
                 );
             }
@@ -2990,33 +2833,36 @@ document,\'script\',\'https://connect.facebook.net/en_US/fbevents.js\');';
         if ($boxid == 'wpuseo_box_facebook') {
             if (isset($metas['metas']['og_title']['content'])) {
                 $data[] = array(
-                    'th' => $this->__('Open Graph og:title'),
+                    'th' => __('Open Graph og:title', 'wpuseo'),
                     'td' => '<pre>' . $metas['metas']['og_title']['content'] . '</pre>'
                 );
             }
             if (isset($metas['metas']['og_description']['content'])) {
                 $data[] = array(
-                    'th' => $this->__('Open Graph og:description'),
+                    'th' => __('Open Graph og:description', 'wpuseo'),
                     'td' => '<pre>' . $metas['metas']['og_description']['content'] . '</pre>'
                 );
             }
             if (isset($metas['metas']['og_image']['content'])) {
                 $data[] = array(
-                    'th' => $this->__('Open Graph og:image'),
+                    'th' => __('Open Graph og:image', 'wpuseo'),
                     'td' => '<img src="' . $metas['metas']['og_image']['content'] . '" style="width:103px;height:54px;object-fit:cover;background-color:#ccc;" loading="lazy" alt="" />'
                 );
             }
         }
 
         /* Display box content */
-        $html = '<hr /><details><summary>' . $this->__('Preview') . '</summary>';
+        $html = '<hr /><details><summary>' . __('Preview', 'wpuseo') . '</summary>';
         $html .= '<table class="wpupostmetas-table" style="width:100%"><tbody>';
         foreach ($data as $item) {
             $html .= '<tr><th>' . $item['th'] . '</th><td>' . $item['td'] . '</td></tr>';
         }
         $html .= '</tbody></table>';
-        $html .= '<div class="wpuseo-message-post">' . wpautop($this->__('Save post to display updated values')) . '</div>';
-        $html .= '<div style="display:none;" class="wpuseo-message-home">' . wpautop('<a href="' . admin_url('admin.php?page=wpuoptions-settings&tab=wpu_seo#box-wpu_seo_home') . '">' . $this->__('Edit in site options to display updated values') . '</a>') . '</div>';
+        $html .= '<div class="wpuseo-message-post">' . wpautop(__('Save post to display updated values', 'wpuseo')) . '</div>';
+        $html .= '<div style="display:none;" class="wpuseo-message-home">';
+        $html .= wpautop(esc_html(__('The homepage SEO is managed in the SEO settings (Homepage section), not on this page: it stays valid if another page becomes the homepage, or if the homepage displays the latest posts.', 'wpuseo')));
+        $html .= wpautop('<a class="button" href="' . esc_url($this->get_settings_url()) . '">' . esc_html(__('Edit the homepage SEO', 'wpuseo')) . '</a>');
+        $html .= '</div>';
         $html .= '</details>';
 
         return $content . $html;
@@ -3107,7 +2953,8 @@ document,\'script\',\'https://connect.facebook.net/en_US/fbevents.js\');';
         foreach ($this->fake_txt_files as $fake_file) {
             delete_option('wpu_seo_' . $fake_file . '_txt_content_has_val');
         }
-        flush_rewrite_rules(false);
+        /* Rules are rebuilt by WordPress on wp_loaded, once every plugin has registered its own */
+        delete_option('rewrite_rules');
     }
 
     /* ----------------------------------------------------------
@@ -3306,13 +3153,6 @@ document,\'script\',\'https://connect.facebook.net/en_US/fbevents.js\');';
       Utilities
     ---------------------------------------------------------- */
 
-    /* Translate
-     -------------------------- */
-
-    private function __($string) {
-        return __($string, 'wpuseo');
-    }
-
     private function get_option_custom($name) {
         $opt = get_option($name);
 
@@ -3320,10 +3160,55 @@ document,\'script\',\'https://connect.facebook.net/en_US/fbevents.js\');';
         $opt = htmlentities($opt);
         $opt = html_entity_decode($opt);
 
-        if ($this->is_site_multilingual() && function_exists('wputh_l18n_get_option')) {
-            $opt = wputh_l18n_get_option($name);
+        if ($this->is_site_multilingual()) {
+            $opt = $this->get_option_l18n($name);
         }
         return $opt;
+    }
+
+    /* Port of wputh_l18n_get_option() (WPU Options) : {lang}___{name}, then default language value */
+    private function get_option_l18n($name, $lang = false) {
+        global $q_config;
+
+        $option = get_option($name);
+
+        if ($lang === false) {
+            if (isset($q_config['language'])) {
+                $lang = $q_config['language'];
+            }
+            if (function_exists('pll_current_language')) {
+                $lang = pll_current_language();
+            }
+            if (!function_exists('pll_current_language') && function_exists('icl_get_languages') && defined('ICL_LANGUAGE_CODE')) {
+                $lang = ICL_LANGUAGE_CODE;
+            }
+        }
+
+        if ($lang) {
+            $option_l18n = get_option($lang . '___' . $name);
+            if ($option_l18n || $option_l18n === '') {
+                $option = $option_l18n;
+            }
+        }
+
+        $default_language = '';
+        if (isset($q_config['enabled_languages'][0])) {
+            $default_language = $q_config['enabled_languages'][0];
+        }
+        if (function_exists('pll_default_language')) {
+            $default_language = pll_default_language();
+        }
+        if (!function_exists('pll_default_language') && function_exists('icl_get_languages') && defined('ICL_LANGUAGE_CODE')) {
+            $default_language = apply_filters('wpml_default_language', null);
+        }
+        /* Filter names kept from WPU Options for compatibility */
+        $default_language = apply_filters('wputh_l18n_get_option__defaultlang', $default_language);
+        $use_default = apply_filters('wputh_l18n_get_option__usedefaultlang', true);
+        if (empty($option) && $use_default && $default_language && $lang != $default_language) {
+            return $this->get_option_l18n($name, $default_language);
+        }
+
+        return $option;
     }
 
     private function get_post_meta_custom($post_id, $name, $single = 1) {
@@ -3356,13 +3241,13 @@ document,\'script\',\'https://connect.facebook.net/en_US/fbevents.js\');';
         $max_length = apply_filters('wpuseo__prepare_text__max_length', $max_length, $text, $source_type);
         $hellip = apply_filters('wpuseo__prepare_text__hellip', ' ...', $text, $source_type);
 
-        if (isset($words[0]) && strlen($words[0]) > $max_length) {
-            $words = array(substr($words[0], 0, $max_length));
+        if (isset($words[0]) && mb_strlen($words[0]) > $max_length) {
+            $words = array(mb_substr($words[0], 0, $max_length));
             $final_text = $words[0];
         }
 
         foreach ($words as $word) {
-            if ((strlen($final_text) + strlen(' ' . $word)) > $max_length) {
+            if ((mb_strlen($final_text) + mb_strlen(' ' . $word)) > $max_length) {
                 $final_text = trim($final_text) . $hellip;
                 break;
             } else {
