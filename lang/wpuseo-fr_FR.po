@@ -82,8 +82,8 @@ msgid "Image"
 msgstr "Image"
 
 #: wpuseo.php:526
-msgid "Generate with AI"
-msgstr "Générer avec l’IA"
+msgid "Suggest with AI"
+msgstr "Suggérer avec l’IA"
 
 #: wpuseo.php:539
 msgid "Generating..."
@@ -224,8 +224,8 @@ msgid "No incoming internal link"
 msgstr "Aucun lien interne entrant"
 
 #: wpuseo.php:1079
-msgid "Find orphan pillar pages"
-msgstr "Trouver les pages piliers orphelines"
+msgid "Count incoming links"
+msgstr "Compter les liens entrants"
 
 #: wpuseo.php:1087
 msgid "Every pillar page has at least one incoming internal link."
@@ -623,3 +623,89 @@ msgstr ""
 #: inc/WPUBaseToolbox/WPUBaseToolbox.php:886
 msgid "No data available."
 msgstr "Aucune donnée disponible."
+
+#: wpuseo.php
+msgid "AI suggestions"
+msgstr "Suggestions IA"
+
+#: wpuseo.php
+msgid "Keep current"
+msgstr "Garder l’actuel"
+
+#: wpuseo.php
+#, php-format
+msgid "%d characters"
+msgstr "%d caractères"
+
+#: wpuseo.php
+msgid "Close"
+msgstr "Fermer"
+
+#: wpuseo.php
+msgid "Use"
+msgstr "Utiliser"
+
+#: wpuseo.php
+msgid "Main keyword first"
+msgstr "Mot-clé en tête"
+
+#: wpuseo.php
+msgid "Reader benefit"
+msgstr "Bénéfice lecteur"
+
+#: wpuseo.php
+msgid "Question or action"
+msgstr "Question ou action"
+
+#: wpuseo.php
+msgid "Call to action"
+msgstr "Appel à l’action"
+
+#: wpuseo.php
+msgid "Page"
+msgstr "Page"
+
+#: wpuseo.php
+msgid "SEO"
+msgstr "SEO"
+
+#: wpuseo.php
+msgid "Last modified"
+msgstr "Dernière modification"
+
+#: wpuseo.php
+msgid "Incoming internal links"
+msgstr "Liens internes entrants"
+
+#: wpuseo.php
+msgid "SEO title missing"
+msgstr "Titre SEO manquant"
+
+#: wpuseo.php
+msgid "SEO description missing"
+msgstr "Description SEO manquante"
+
+#: wpuseo.php
+msgid "Hidden from search engines"
+msgstr "Masqué des moteurs"
+
+#: wpuseo.php
+#, php-format
+msgid "To refresh (last modified %d months ago)"
+msgstr "À rafraîchir (modifié il y a %d mois)"
+
+#: wpuseo.php
+msgid "OK"
+msgstr "OK"
+
+#: wpuseo.php
+msgid "Go to the list"
+msgstr "Aller à la liste"
+
+#: wpuseo.php
+msgid "Use the default value"
+msgstr "Utiliser la valeur par défaut"
+
+#: wpuseo.php
+msgid "Generated automatically from the content"
+msgstr "Générée automatiquement à partir du contenu"

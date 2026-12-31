@@ -154,7 +154,8 @@
         nodes.forEach(function($node) {
             $content.appendChild($node);
         });
-        $dialog.querySelector('.wpuseo-links__insert').hidden = !can_insert;
+        /* WP admin .button sets display, which overrides the hidden attribute */
+        $dialog.querySelector('.wpuseo-links__insert').style.display = can_insert ? '' : 'none';
     }
 
     function get_context(text, passage) {

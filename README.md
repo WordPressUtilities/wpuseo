@@ -5,6 +5,16 @@ WPU SEO
 
 Enhance SEO : Clean title, nice metas.
 
+## SEO title and description suggestions (AI)
+
+When an AI provider is configured (WordPress 7.0+), a "Suggest with AI" button under the SEO title and description fields opens a modal with several proposals, one per approach. Nothing changes until the editor picks one.
+
+Filters :
+
+- `wpuseo__ai_variants` : approaches of the proposals, per field (`$field_id`, `$post_id`). Array of `label` (shown in the modal) and `instruction` (sent to the AI). The number of proposals is the number of approaches.
+- `wpuseo__ai_prompt` : final system instruction sent to the AI. The answer must stay a JSON object `{"variants": ["…"]}`, in the order of the approaches.
+- `wpuseo__ai_content` : content sent to the AI (default : `post_content`).
+
 ## Link suggestions (AI)
 
 When an AI provider is configured (WordPress 7.0+), a "Suggest links (AI)" button is added next to the link button of the classic editor and of every ACF toolbar, custom ones included. Teeny editors are not supported. It sends the text, or the selected part of it, with the list of published contents in the same language, and lets the editor choose which links to insert.
@@ -18,6 +28,15 @@ Filters :
 - `wpuseo__link_suggestions__max_length` : maximum text length in characters (default `8000`).
 
 ## Changelog
+
+### 3.1.0
+
+- AI generation of the SEO title and description now proposes several variants in a modal instead of filling the field. New `wpuseo__ai_variants` filter.
+- `wpuseo__ai_prompt` now receives the multi-variant instruction : a custom prompt must ask for the JSON answer `{"variants": ["…"]}`.
+- Length counter under the SEO title (60) and description (155) fields.
+- New "Pillar pages" view on post type lists.
+- SEO statistics, pillar pages : table with missing SEO title / description, "hidden from search engines" warning, last modification date with a "to refresh" warning (new `wpuseo__pillar_refresh_months` filter, default `12`).
+- The orphan pillar search now counts the incoming internal links of each pillar, in `post_content` and in public post metas (ACF fields).
 
 ### 3.0.0
 
