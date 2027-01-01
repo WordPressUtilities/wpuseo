@@ -709,3 +709,15 @@ msgstr "Utiliser la valeur par défaut"
 #: wpuseo.php
 msgid "Generated automatically from the content"
 msgstr "Générée automatiquement à partir du contenu"
+
+#: wpuseo.php
+msgid "Concise"
+msgstr "Concis"
+
+#: wpuseo.php
+msgid "Descriptive"
+msgstr "Descriptif"
+
+#: wpuseo.php
+msgid "(empty)"
+msgstr "(vide)"

@@ -15,6 +15,15 @@ Filters :
 - `wpuseo__ai_prompt` : final system instruction sent to the AI. The answer must stay a JSON object `{"variants": ["…"]}`, in the order of the approaches.
 - `wpuseo__ai_content` : content sent to the AI (default : `post_content`).
 
+## Image alt text suggestions (AI)
+
+When an AI provider is configured (WordPress 7.0+), a "Suggest with AI" button under the alt text field of the media modal and of the attachment edit screen proposes several alt texts in the same modal. JPEG, PNG, WebP and GIF files stored on the server only. The image is sent with the site name, tagline, home page description, and the attachment title, file name, caption and parent page, in the language of the attachment.
+
+The alt text is copied into the HTML when an image is inserted in a content : a new alt text only applies to images displayed by ID (`wp_get_attachment_image()`, featured images, ACF image fields), not to images already inserted.
+
+- `wpuseo__ai_variants` and `wpuseo__ai_prompt` : same filters, with `$field_id = 'attachment_alt'` and the attachment ID.
+- `wpuseo__ai_alt_image_size` : image size sent to the AI (default `large`, the original file when the size does not exist).
+
 ## Link suggestions (AI)
 
 When an AI provider is configured (WordPress 7.0+), a "Suggest links (AI)" button is added next to the link button of the classic editor and of every ACF toolbar, custom ones included. Teeny editors are not supported. It sends the text, or the selected part of it, with the list of published contents in the same language, and lets the editor choose which links to insert.
@@ -28,6 +37,10 @@ Filters :
 - `wpuseo__link_suggestions__max_length` : maximum text length in characters (default `8000`).
 
 ## Changelog
+
+### 3.2.0
+
+- AI alt text suggestions for images, in the media modal and on the attachment edit screen. New `wpuseo__ai_alt_image_size` filter.
 
 ### 3.1.0
 

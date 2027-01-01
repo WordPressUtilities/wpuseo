@@ -1,12 +1,13 @@
 /* ----------------------------------------------------------
   WPU SEO edit screen : length counters, AI suggestions
+  Media : AI alt text suggestions
 ---------------------------------------------------------- */
 
 (function() {
     'use strict';
 
     /* Length counters : only rely on the field name, so they survive a change of the metas library */
-    Object.keys(wpuseo_post.limits).forEach(function(field_id) {
+    Object.keys(typeof wpuseo_post !== 'undefined' ? wpuseo_post.limits : {}).forEach(function(field_id) {
         var limit = wpuseo_post.limits[field_id];
         document.querySelectorAll('input[name$="' + field_id + '"], textarea[name$="' + field_id + '"]').forEach(function($field) {
             var $counter = document.createElement('span');
@@ -123,9 +124,13 @@
                 'aria-labelledby': 'wpuseo-ai-title'
             });
         /* Empty value = keep the current one. An empty field falls back to a value generated on display */
-        $list.appendChild(current ?
-            get_choice('', current, wpuseo_ai.txt_keep + ' · ' + chars(current), true) :
-            get_choice('', wpuseo_ai.txt_default, wpuseo_ai.txt_default_detail, true));
+        if (current) {
+            $list.appendChild(get_choice('', current, wpuseo_ai.txt_keep + ' · ' + chars(current), true));
+        } else if ($field.dataset.wpuseoAiAlt) {
+            $list.appendChild(get_choice('', wpuseo_ai.txt_keep, wpuseo_ai.txt_empty, true));
+        } else {
+            $list.appendChild(get_choice('', wpuseo_ai.txt_default, wpuseo_ai.txt_default_detail, true));
+        }
         variants.forEach(function(variant) {
             $list.appendChild(get_choice(variant.text, variant.text, variant.label + ' · ' + chars(variant.text), false));
         });
@@ -153,8 +158,10 @@
         }
 
         var field_id = $button.dataset.wpuseoAi,
-            $wrapper = $button.closest('td');
-        $field = $wrapper.querySelector('input[name$="' + field_id + '"], textarea[name$="' + field_id + '"]');
+            post_id = $button.dataset.wpuseoPostId || wpuseo_ai.post_id;
+        /* Alt : core reuses the textarea id in every media frame, hidden ones included */
+        $field = $button.wpuseo_field ||
+            $button.closest('td').querySelector('input[name$="' + field_id + '"], textarea[name$="' + field_id + '"]');
         if (!$field) {
             return;
         }
@@ -163,8 +170,8 @@
         var id = ++request_id,
             data = new FormData();
         data.append('action', 'wpuseo_ai_generate');
-        data.append('nonce', wpuseo_ai.nonce);
-        data.append('post_id', wpuseo_ai.post_id);
+        data.append('nonce', $button.dataset.wpuseoPostId ? wpuseo_ai.alt_nonce : wpuseo_ai.nonce);
+        data.append('post_id', post_id);
         data.append('field', field_id);
 
         set_content([el('p', {
@@ -195,5 +202,55 @@
                 'role': 'alert'
             }, wpuseo_ai.txt_error)], false);
         });
+    });
+
+    /* Alt text : button under the alt textarea */
+    function add_alt_button($textarea, attachment_id) {
+        if (!$textarea || $textarea.dataset.wpuseoAiAlt) {
+            return;
+        }
+        $textarea.dataset.wpuseoAiAlt = '1';
+        var $button = el('button', {
+                'type': 'button',
+                'class': 'button-link',
+                'style': 'display:block;margin:4px 0;text-align:left',
+                'data-wpuseo-ai': 'attachment_alt',
+                'data-wpuseo-post-id': String(attachment_id)
+            }, wpuseo_ai.txt_button),
+            /* The core description under the field already has the right layout. Modal view not in the DOM yet at render */
+            describedby = $textarea.getAttribute('aria-describedby'),
+            $description = describedby && ($textarea.closest('.attachment-details') || document).querySelector('#' + describedby);
+        $button.wpuseo_field = $textarea;
+        if ($description) {
+            $description.insertAdjacentElement('afterbegin', $button);
+        } else {
+            $textarea.insertAdjacentElement('afterend', $button);
+        }
+    }
+
+    if (typeof wpuseo_ai === 'undefined' || !wpuseo_ai.alt_nonce) {
+        return;
+    }
+
+    /* Footer scripts run before DOMContentLoaded : media-views may come after this one, ACF moves the edit screen fields on ready */
+    document.addEventListener('DOMContentLoaded', function() {
+        /* Attachment edit screen */
+        if (wpuseo_ai.alt_post_id) {
+            add_alt_button(document.getElementById('attachment_alt'), wpuseo_ai.alt_post_id);
+        }
+
+        /* Media modal (sidebar and two columns views) */
+        if (!window.wp || !wp.media || !wp.media.view.Attachment.Details) {
+            return;
+        }
+        var Details = wp.media.view.Attachment.Details,
+            render = Details.prototype.render;
+        Details.prototype.render = function() {
+            render.apply(this, arguments);
+            if (this.model.get('wpuseoAiAlt')) {
+                add_alt_button(this.el.querySelector('[data-setting="alt"] textarea'), this.model.get('id'));
+            }
+            return this;
+        };
     });
 }());
