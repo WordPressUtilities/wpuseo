@@ -36,7 +36,28 @@ Filters :
 - `wpuseo__link_suggestions__prompt` : system instruction sent to the AI.
 - `wpuseo__link_suggestions__max_length` : maximum text length in characters (default `8000`).
 
+## AI capability
+
+- `wpuseo__ai_capability` : capability required for every AI feature (default `edit_posts`), on top of the right to edit the content. The active value is displayed on the SEO page when an AI provider is configured.
+
+```php
+add_filter('wpuseo__ai_capability', function () {
+    return 'manage_options';
+});
+```
+
+## Block AI training bots
+
+The "Block AI training bots" setting (disabled by default) adds a `Disallow: /` group per bot at the end of `robots.txt` : GPTBot, ClaudeBot, Google-Extended, CCBot, Applebot-Extended, meta-externalagent. Search bots are not affected. A bot which already has its own `User-agent` line is skipped. Nothing is added on a non public site, and a physical `robots.txt` file is served instead.
+
+- `wpuseo__robots_ai_bots` : list of blocked bots.
+
 ## Changelog
+
+### 3.3.0
+
+- New `wpuseo__ai_capability` filter : capability required for the AI features. The default is `edit_posts` : a custom role which can edit pages or a custom post type without `edit_posts` loses access to the AI features, use the filter to restore it.
+- New setting to block AI training bots in `robots.txt` (disabled by default). New `wpuseo__robots_ai_bots` filter.
 
 ### 3.2.0
 

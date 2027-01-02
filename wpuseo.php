@@ -6,7 +6,7 @@ Plugin Name: WPU SEO
 Plugin URI: https://github.com/WordPressUtilities/wpuseo
 Update URI: https://github.com/WordPressUtilities/wpuseo
 Description: Enhance SEO : Clean title, Nice metas, GDPR friendly Analytics.
-Version: 3.2.0
+Version: 3.3.0
 Author: Darklg
 Author URI: https://darklg.me/
 Text Domain: wpuseo
@@ -24,7 +24,7 @@ class WPUSEO {
     public $basetoolbox;
     public $adminpages;
     public $settings_obj;
-    public $plugin_version = '3.2.0';
+    public $plugin_version = '3.3.0';
     private $active_wp_title = true;
     private $active_metas = true;
     private $fake_txt_files = array('ads', 'robots', 'llms');
@@ -585,6 +585,10 @@ class WPUSEO {
     }
 
     private function is_ai_available_for_text_generation() {
+        return current_user_can($this->get_ai_capability()) && $this->has_ai_provider();
+    }
+
+    private function has_ai_provider() {
         if (!function_exists('wp_ai_client_prompt') || !function_exists('wp_get_connectors') || !wp_supports_ai()) {
             return false;
         }
@@ -1124,6 +1128,11 @@ class WPUSEO {
         return apply_filters('wpuseo__capability', 'edit_others_posts');
     }
 
+    /* Not a setting : the settings page is open to editors, who could lift the limit themselves */
+    public function get_ai_capability() {
+        return apply_filters('wpuseo__ai_capability', 'edit_posts');
+    }
+
     public function set_admin() {
         $capability = $this->get_capability();
 
@@ -1197,6 +1206,16 @@ class WPUSEO {
         }
         echo '</tbody>';
         echo '</table>';
+
+        if ($this->has_ai_provider()) {
+            $ai_capability = $this->get_ai_capability();
+            /* translators: %s : capability name */
+            echo '<p>' . sprintf(esc_html(__('Capability required for the AI features: %s', 'wpuseo')), '<code>' . esc_html($ai_capability) . '</code>');
+            if (!current_user_can($ai_capability)) {
+                echo ' ' . esc_html(__('(your account does not have it)', 'wpuseo'));
+            }
+            echo '</p>';
+        }
     }
 
     /* ----------------------------------------------------------
@@ -1638,6 +1657,13 @@ class WPUSEO {
             'section' => 'wpu_seo_fake_files',
             'type' => 'select',
             'help' => __('Automatically generate the llms.txt file if its content is empty.', 'wpuseo')
+        );
+        $options['wpu_seo_robots_block_ai'] = array(
+            'label' => __('Block AI training bots', 'wpuseo'),
+            'section' => 'wpu_seo_fake_files',
+            'type' => 'select',
+            /* translators: %s : list of bots */
+            'help' => sprintf(__('Added at the end of robots.txt: %s. Search bots are not affected. This is a request to the bots, not a technical block.', 'wpuseo'), esc_html(implode(', ', $this->get_robots_ai_bots())))
         );
 
         // Google
@@ -3460,7 +3486,31 @@ class WPUSEO {
             return $output;
         }
         $content = $this->get_fake_file_content('robots');
-        return $content ? $content : $output;
+        $content = $content ? $content : $output;
+        return get_option('wpu_seo_robots_block_ai') == '1' ? $this->robots_txt_block_ai($content) : $content;
+    }
+
+    /* Training only : search bots (OAI-SearchBot, Claude-SearchBot, Applebot...) must stay allowed */
+    private function get_robots_ai_bots() {
+        return apply_filters('wpuseo__robots_ai_bots', array(
+            'GPTBot',
+            'ClaudeBot',
+            'Google-Extended',
+            'CCBot',
+            'Applebot-Extended',
+            'meta-externalagent'
+        ));
+    }
+
+    /* A bot with its own User-agent line keeps its existing rules */
+    private function robots_txt_block_ai($content) {
+        $groups = '';
+        foreach ($this->get_robots_ai_bots() as $bot) {
+            if (!preg_match('/^\s*user-agent\s*:\s*' . preg_quote($bot, '/') . '\s*(#.*)?$/im', $content)) {
+                $groups .= "\nUser-agent: " . $bot . "\nDisallow: /\n";
+            }
+        }
+        return $groups ? rtrim($content) . "\n" . $groups : $content;
     }
 
     public function display_fake_file_content($wp) {

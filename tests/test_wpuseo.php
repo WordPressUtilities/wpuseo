@@ -364,6 +364,31 @@ class test_WPUSEO extends WP_UnitTestCase {
         $this->assertEquals('native', $this->demo_plugin->robots_txt('native', '0'));
         $this->assertEquals("User-agent: *\nDisallow: /custom/\n", $this->demo_plugin->robots_txt('native', '1'));
         $this->assertSame('', $this->demo_plugin->get_fake_file_content('foo'));
+
+        /* AI training bots */
+        update_option('wpu_seo_robots_block_ai', '0');
+        $this->assertStringNotContainsString('GPTBot', $this->demo_plugin->robots_txt('native', '1'));
+        update_option('wpu_seo_robots_block_ai', '1');
+        $this->assertEquals('native', $this->demo_plugin->robots_txt('native', '0'));
+        $content = $this->demo_plugin->robots_txt('native', '1');
+        $this->assertStringStartsWith("User-agent: *\nDisallow: /custom/\n\nUser-agent: GPTBot\nDisallow: /\n", $content);
+        $this->assertStringNotContainsString('OAI-SearchBot', $content);
+
+        /* A bot with its own rules is skipped, a bot named in a comment is not */
+        update_option('wpu_seo_robots_txt_content', "# ClaudeBot\nuser-agent: gptbot\nAllow: /blog/");
+        $content = $this->demo_plugin->robots_txt('native', '1');
+        $this->assertStringNotContainsString('User-agent: GPTBot', $content);
+        $this->assertStringContainsString("User-agent: ClaudeBot\nDisallow: /\n", $content);
+    }
+
+    function test_ai_capability() {
+        $this->assertEquals('edit_posts', $this->demo_plugin->get_ai_capability());
+        $filter = function () {
+            return 'manage_options';
+        };
+        add_filter('wpuseo__ai_capability', $filter);
+        $this->assertEquals('manage_options', $this->demo_plugin->get_ai_capability());
+        remove_filter('wpuseo__ai_capability', $filter);
     }
 
     function test_llms_txt_auto() {

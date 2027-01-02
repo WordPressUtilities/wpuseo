@@ -721,3 +721,21 @@ msgstr "Descriptif"
 #: wpuseo.php
 msgid "(empty)"
 msgstr "(vide)"
+
+#: wpuseo.php
+#, php-format
+msgid "Capability required for the AI features: %s"
+msgstr "Capability requise pour les fonctions IA : %s"
+
+#: wpuseo.php
+msgid "(your account does not have it)"
+msgstr "(votre compte ne l’a pas)"
+
+#: wpuseo.php
+msgid "Block AI training bots"
+msgstr "Bloquer les robots d’entraînement IA"
+
+#: wpuseo.php
+#, php-format
+msgid "Added at the end of robots.txt: %s. Search bots are not affected. This is a request to the bots, not a technical block."
+msgstr "Ajoutés à la fin du robots.txt : %s. Les robots de recherche ne sont pas concernés. C’est une consigne donnée aux robots, pas un blocage technique."
